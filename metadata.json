@@ -1,0 +1,6 @@
+{
+  "name": "ЛуАЗ Панель",
+  "description": "Цифровая приборная панель ЛуАЗ-969М с подключением к ESP32 по Wi-Fi и Bluetooth и автозапуском веб-интерфейса",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
