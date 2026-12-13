@@ -83,11 +83,7 @@ fun CompassPage(
     telemetry: VehicleTelemetry,
     modifier: Modifier = Modifier
 ) {
-    val animHeading by animateFloatAsState(
-        targetValue = telemetry.headingDeg,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "compass_hdg"
-    )
+    val animHeading = rememberPerfFloat(telemetry.headingDeg, "compass_hdg")
     val measurer = rememberTextMeasurer()
 
     Column(
@@ -380,16 +376,8 @@ fun AccelerationGMeterPage(
     telemetry: VehicleTelemetry,
     modifier: Modifier = Modifier
 ) {
-    val animLat by animateFloatAsState(
-        targetValue = telemetry.lateralG.coerceIn(-1f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "lat_g"
-    )
-    val animLon by animateFloatAsState(
-        targetValue = telemetry.longitudinalG.coerceIn(-1f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "lon_g"
-    )
+    val animLat = rememberPerfFloat(telemetry.lateralG.coerceIn(-1f, 1f), "lat_g")
+    val animLon = rememberPerfFloat(telemetry.longitudinalG.coerceIn(-1f, 1f), "lon_g")
     val measurer = rememberTextMeasurer()
 
     Column(

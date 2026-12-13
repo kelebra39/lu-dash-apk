@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">ЛуАЗ Панель</string>
+    <string name="share_apk_button">Отправить APK на другое устройство</string>
+    <string name="share_apk_preparing">Подготовка APK…</string>
+    <string name="share_apk_hint">Передайте установочный файл по Bluetooth, Quick Share, Telegram или почте. На втором устройстве разрешите установку из неизвестных источников.</string>
 </resources>
+

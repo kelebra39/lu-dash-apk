@@ -63,7 +63,10 @@ import java.util.Locale
 private class LuazWebBridge(
     private val telemetryJsonProvider: () -> String,
     private val onReturnToNative: () -> Unit,
-    private val onToggleBars: () -> Unit
+    private val onOpenMenu: () -> Unit,
+    private val onToggleBars: () -> Unit,
+    private val onDoubleTapAction: () -> Unit,
+    private val onTripleTapAction: () -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -79,8 +82,23 @@ private class LuazWebBridge(
     }
 
     @JavascriptInterface
+    fun openMenu() {
+        mainHandler.post { onOpenMenu() }
+    }
+
+    @JavascriptInterface
     fun toggleBars() {
         mainHandler.post { onToggleBars() }
+    }
+
+    @JavascriptInterface
+    fun onDoubleTap() {
+        mainHandler.post { onDoubleTapAction() }
+    }
+
+    @JavascriptInterface
+    fun onTripleTap() {
+        mainHandler.post { onTripleTapAction() }
     }
 }
 
@@ -93,6 +111,9 @@ fun WebDashboardScreen(
     telemetryJsonProvider: () -> String,
     onToggleSystemBars: () -> Unit,
     onCloseToNative: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onDoubleTap: () -> Unit,
+    onTripleTap: () -> Unit,
     onOpenExternalBrowser: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -101,7 +122,10 @@ fun WebDashboardScreen(
 
     val currentTelemetryProvider by rememberUpdatedState(telemetryJsonProvider)
     val currentCloseToNative by rememberUpdatedState(onCloseToNative)
+    val currentOpenMenu by rememberUpdatedState(onOpenMenu)
     val currentToggleBars by rememberUpdatedState(onToggleSystemBars)
+    val currentDoubleTap by rememberUpdatedState(onDoubleTap)
+    val currentTripleTap by rememberUpdatedState(onTripleTap)
 
     val localHtml = remember(isLocalDashboard) {
         if (isLocalDashboard) {
@@ -148,7 +172,10 @@ fun WebDashboardScreen(
                         LuazWebBridge(
                             telemetryJsonProvider = { currentTelemetryProvider() },
                             onReturnToNative = { currentCloseToNative() },
-                            onToggleBars = { currentToggleBars() }
+                            onOpenMenu = { currentOpenMenu() },
+                            onToggleBars = { currentToggleBars() },
+                            onDoubleTapAction = { currentDoubleTap() },
+                            onTripleTapAction = { currentTripleTap() }
                         ),
                         "LuazBridge"
                     )

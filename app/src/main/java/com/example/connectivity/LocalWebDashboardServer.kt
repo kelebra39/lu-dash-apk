@@ -98,9 +98,13 @@ class LocalWebDashboardServer(
         }
     }
 
+    @Volatile
+    private var cachedHtml: ByteArray? = null
+
     private fun loadHtmlAsset(): ByteArray {
+        cachedHtml?.let { return it }
         return runCatching {
-            context.assets.open("web/index.html").use { it.readBytes() }
+            context.assets.open("web/index.html").use { it.readBytes() }.also { cachedHtml = it }
         }.getOrElse {
             "<html><body style='background:#0A0B0D;color:#F5B82E;font-family:sans-serif'><h2>LuAZ-969M Web Dashboard</h2></body></html>"
                 .toByteArray(Charsets.UTF_8)

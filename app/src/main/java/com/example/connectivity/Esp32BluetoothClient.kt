@@ -42,6 +42,7 @@ class Esp32BluetoothClient(
     companion object {
         // Nordic UART Service (standard for ESP32 BLE telemetry)
         val NUS_SERVICE_UUID: UUID = UUID.fromString("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+        val NUS_RX_CHAR_UUID: UUID = UUID.fromString("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
         val NUS_TX_CHAR_UUID: UUID = UUID.fromString("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
         val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         // Classic Bluetooth SPP
@@ -213,6 +214,7 @@ class Esp32BluetoothClient(
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     _isConnected.value = true
                     _statusText.value = "BLE подключено: ${device.name ?: address}"
+                    runCatching { gatt.requestMtu(247) }
                     gatt.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     _isConnected.value = false
@@ -332,6 +334,46 @@ class Esp32BluetoothClient(
                 onTelemetryPayload(currentStr, source)
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    suspend fun sendCalibrationKeyValues(params: Map<String, String>): Boolean {
+        if (!_isConnected.value || !hasConnectPermission()) return false
+        val sppOut = sppSocket?.takeIf { it.isConnected }?.outputStream
+        if (sppOut != null) {
+            return runCatching {
+                val line = params.entries.joinToString(",") { "${it.key}=${it.value}" } + "\n"
+                sppOut.write(line.toByteArray(Charsets.UTF_8))
+                sppOut.flush()
+                true
+            }.getOrDefault(false)
+        }
+        val gatt = activeGatt ?: return false
+        val rxChar = gatt.getService(NUS_SERVICE_UUID)?.getCharacteristic(NUS_RX_CHAR_UUID)
+            ?: return false
+        var allOk = true
+        for ((k, v) in params) {
+            val bytes = "$k=$v\n".toByteArray(Charsets.UTF_8)
+            val ok = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    gatt.writeCharacteristic(
+                        rxChar,
+                        bytes,
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    ) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    rxChar.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    @Suppress("DEPRECATION")
+                    rxChar.value = bytes
+                    @Suppress("DEPRECATION")
+                    gatt.writeCharacteristic(rxChar)
+                }
+            }.getOrDefault(false)
+            if (!ok) allOk = false
+            delay(35)
+        }
+        return allOk
     }
 
     @SuppressLint("MissingPermission")

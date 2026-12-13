@@ -21,8 +21,10 @@ data class PhoneSensorData(
     val rollDeg: Float = 0f,
     val lateralG: Float = 0f,
     val longitudinalG: Float = 0f,
+    val lux: Float = 250f,
     val hasCompassSensor: Boolean = false,
-    val hasAccelSensor: Boolean = false
+    val hasAccelSensor: Boolean = false,
+    val hasLightSensor: Boolean = false
 )
 
 class PhoneSensorProvider(private val context: Context) : SensorEventListener {
@@ -33,11 +35,13 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
     private val linearAccelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
 
     private val _sensorData = MutableStateFlow(
         PhoneSensorData(
             hasCompassSensor = rotationSensor != null || (accelSensor != null && magSensor != null),
-            hasAccelSensor = linearAccelSensor != null || accelSensor != null
+            hasAccelSensor = linearAccelSensor != null || accelSensor != null,
+            hasLightSensor = lightSensor != null
         )
     )
     val sensorData: StateFlow<PhoneSensorData> = _sensorData.asStateFlow()
@@ -50,12 +54,11 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
     private var hasAccel = false
     private var hasMag = false
     private var isStarted = false
+    private var smoothedLux: Float = -1f
 
-    // Latest world "Up" vector expressed in screen coordinates (x=right, y=up, z=out-of-screen)
     @Volatile
     private var currentUpVec = floatArrayOf(0f, 0f, 1f)
 
-    // Calibrated zero-plane "Vehicle Up" unit vector in screen coordinates
     @Volatile
     private var zeroUpVec: FloatArray? = null
 
@@ -72,6 +75,9 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
         linearAccelSensor?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
+        lightSensor?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
     }
 
     fun stop() {
@@ -80,10 +86,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
         sensorManager.unregisterListener(this)
     }
 
-    /**
-     * Captures the current physical mounting orientation of the phone/tablet as the 0° / 0° level horizon.
-     * Works smoothly at any angle (flat, tilted 45°, or upright 85° on the dashboard).
-     */
     fun captureZeroReference(): FloatArray {
         val snap = normalize(currentUpVec)
         zeroUpVec = snap
@@ -125,6 +127,11 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
                     longitudinalG = if (abs(gy) < 0.02f) 0f else gy
                 )
             }
+            Sensor.TYPE_LIGHT -> {
+                val rawLux = event.values.firstOrNull()?.coerceAtLeast(0f) ?: return
+                smoothedLux = if (smoothedLux < 0f) rawLux else (smoothedLux * 0.72f + rawLux * 0.28f)
+                _sensorData.value = _sensorData.value.copy(lux = smoothedLux, hasLightSensor = true)
+            }
         }
     }
 
@@ -133,7 +140,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
             if (hasMag && SensorManager.getRotationMatrix(rawMatrix, null, lastAccel, lastMag)) {
                 processRotationMatrix(rawMatrix)
             } else {
-                // Even without a magnetometer, accelerometer directly gives gravity/Up in device frame
                 val norm = normalize(remapAccelToScreen(lastAccel))
                 currentUpVec = norm
                 recomputeFromUpVector(norm, _sensorData.value.headingDeg)
@@ -146,8 +152,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
         SensorManager.remapCoordinateSystem(matrix, axisX, axisY, remappedMatrix)
         SensorManager.getOrientation(remappedMatrix, orientationAngles)
         val azimuthDeg = ((Math.toDegrees(orientationAngles[0].toDouble()).toFloat() + 360f) % 360f)
-
-        // Third row of remapped rotation matrix = Earth Up vector in screen coordinates
         val up = normalize(floatArrayOf(remappedMatrix[6], remappedMatrix[7], remappedMatrix[8]))
         currentUpVec = up
         recomputeFromUpVector(up, smoothAngle(_sensorData.value.headingDeg, azimuthDeg))
@@ -156,8 +160,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
     private fun recomputeFromUpVector(up: FloatArray, heading: Float) {
         val base = zeroUpVec
         val (pitch, roll) = if (base != null) {
-            // Build orthonormal vehicle basis from the calibrated "Vehicle Up" (base):
-            // 1. Vehicle Right = projection of screen +X (1,0,0) perpendicular to base
             var rx = 1f - base[0] * base[0]
             var ry = -base[1] * base[0]
             var rz = -base[2] * base[0]
@@ -167,7 +169,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
             } else {
                 rx = 0f; ry = 0f; rz = 1f
             }
-            // 2. Vehicle Forward = cross(base, right)
             val fx = base[1] * rz - base[2] * ry
             val fy = base[2] * rx - base[0] * rz
             val fz = base[0] * ry - base[1] * rx
@@ -180,7 +181,6 @@ class PhoneSensorProvider(private val context: Context) : SensorEventListener {
             val rDeg = (-atan2(dotRight.toDouble(), dotUp.toDouble()) * (180.0 / PI)).toFloat()
             pDeg.coerceIn(-45f, 45f) to rDeg.coerceIn(-45f, 45f)
         } else {
-            // Raw level relative to Earth horizontal (Z_screen or Y_screen depending on orientation)
             val pDeg = (atan2(up[1].toDouble(), up[2].toDouble()) * (180.0 / PI)).toFloat()
             val rDeg = (-atan2(up[0].toDouble(), sqrt(up[1] * up[1] + up[2] * up[2]).toDouble()) * (180.0 / PI)).toFloat()
             pDeg.coerceIn(-45f, 45f) to rDeg.coerceIn(-45f, 45f)

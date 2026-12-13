@@ -71,14 +71,12 @@ import kotlin.math.sin
 fun TachometerSpeedometerDial(
     telemetry: VehicleTelemetry,
     compact: Boolean = false,
+    rpmRedline: Int = 5000,
     modifier: Modifier = Modifier
 ) {
+    val perf = LocalPerformanceProfile.current
     val targetRpmFrac = (telemetry.rpm / 6000f).coerceIn(0f, 1.05f)
-    val animatedRpmFrac by animateFloatAsState(
-        targetValue = targetRpmFrac,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "rpm_anim"
-    )
+    val animatedRpmFrac = rememberPerfFloat(targetRpmFrac, "rpm_anim")
     val textMeasurer = rememberTextMeasurer()
 
     BoxWithConstraints(
@@ -88,13 +86,13 @@ fun TachometerSpeedometerDial(
         contentAlignment = Alignment.Center
     ) {
         val dialDp = min(maxWidth, maxHeight)
-        val scale = (dialDp.value / 255f).coerceIn(0.65f, 1.55f)
-        val speedSp = ((if (compact) 48f else 58f) * scale).sp
-        val unitSp = (12.5f * scale).sp
-        val gearSp = ((if (compact) 23f else 28f) * scale).sp
-        val odoSp = (11f * scale).sp
-        val tickSp = (14.5f * scale).sp
-        val rpmCaptionSp = (9.5f * scale).sp
+        val scale = (dialDp.value / 255f).coerceIn(0.60f, 1.85f)
+        val speedSp = scaledDpSp((if (compact) 48f else 58f) * scale)
+        val unitSp = scaledDpSp(12.5f * scale)
+        val gearSp = scaledDpSp((if (compact) 23f else 28f) * scale)
+        val odoSp = scaledDpSp(11f * scale)
+        val tickSp = scaledDpSp(14.5f * scale)
+        val rpmCaptionSp = scaledDpSp(9.5f * scale)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val diameter = size.minDimension
@@ -103,15 +101,19 @@ fun TachometerSpeedometerDial(
             val arcRadius = diameter * 0.435f
             val strokePx = diameter * 0.038f
 
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF181D27), Color(0xFF0D0F14), Color.Transparent),
-                    center = center,
-                    radius = outerRadius * 1.08f
-                ),
-                radius = outerRadius * 1.08f,
-                center = center
-            )
+            if (perf == com.example.model.PerformanceProfile.ECO_LEGACY) {
+                drawCircle(color = Color(0xFF101319), radius = outerRadius, center = center)
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF181D27), Color(0xFF0D0F14), Color.Transparent),
+                        center = center,
+                        radius = outerRadius * 1.08f
+                    ),
+                    radius = outerRadius * 1.08f,
+                    center = center
+                )
+            }
 
             drawCircle(
                 color = ClusterBezel,
@@ -133,11 +135,12 @@ fun TachometerSpeedometerDial(
                 style = Stroke(width = strokePx, cap = StrokeCap.Butt)
             )
 
-            val redlineStart = startAngle + sweepTotal * (5f / 6f)
+            val redFraction = (rpmRedline.coerceIn(2000, 6000) / 6000f)
+            val redlineStart = startAngle + sweepTotal * redFraction
             drawArc(
                 color = LuazRed.copy(alpha = 0.30f),
                 startAngle = redlineStart,
-                sweepAngle = sweepTotal * (1f / 6f),
+                sweepAngle = sweepTotal * (1f - redFraction),
                 useCenter = false,
                 topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
                 size = Size(arcRadius * 2, arcRadius * 2),
@@ -146,7 +149,7 @@ fun TachometerSpeedometerDial(
 
             val activeSweep = (animatedRpmFrac.coerceIn(0f, 1f)) * sweepTotal
             if (activeSweep > 0.5f) {
-                val normalSweep = activeSweep.coerceAtMost(sweepTotal * (5f / 6f))
+                val normalSweep = activeSweep.coerceAtMost(sweepTotal * redFraction)
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(LuazAmber.copy(alpha = 0.7f), LuazAmberBright, LuazAmber),
@@ -159,11 +162,11 @@ fun TachometerSpeedometerDial(
                     size = Size(arcRadius * 2, arcRadius * 2),
                     style = Stroke(width = strokePx, cap = StrokeCap.Butt)
                 )
-                if (activeSweep > sweepTotal * (5f / 6f)) {
+                if (activeSweep > sweepTotal * redFraction) {
                     drawArc(
                         color = LuazRed,
                         startAngle = redlineStart,
-                        sweepAngle = activeSweep - sweepTotal * (5f / 6f),
+                        sweepAngle = activeSweep - sweepTotal * redFraction,
                         useCenter = false,
                         topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
                         size = Size(arcRadius * 2, arcRadius * 2),
@@ -179,7 +182,7 @@ fun TachometerSpeedometerDial(
                 val rad = angleDeg * (PI / 180.0)
                 val isMajor = i % 4 == 0
                 val isMid = i % 2 == 0
-                val isRed = i >= 20
+                val isRed = (frac * 6000f) >= (rpmRedline.coerceIn(2000, 6000) - 50f)
 
                 val tickOuter = arcRadius - strokePx * 0.55f
                 val tickLen = when {
@@ -278,12 +281,19 @@ fun TachometerSpeedometerDial(
                 color = TextSecondary
             )
             Spacer(modifier = Modifier.height((3f * scale).dp))
+            val isLowActive = telemetry.isLowCrawlerActive()
+            val lowBlink = rememberBlinkPulse(isLowActive)
+            val gearText = telemetry.effectiveGearText()
             Text(
-                text = telemetry.gear,
+                text = gearText,
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = gearSp,
-                color = if (telemetry.gear == "R") LuazRed else LuazAmber,
+                color = when {
+                    isLowActive -> if (lowBlink) LuazRed else LuazRed.copy(alpha = 0.2f)
+                    gearText == "R" -> LuazRed
+                    else -> LuazAmber
+                },
                 modifier = Modifier.testTag("gear_value")
             )
             Text(
@@ -319,18 +329,16 @@ fun CurvedWingGauge(
     icon: ImageVector,
     modifier: Modifier = Modifier
 ) {
-    val animFrac by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "wing_arc"
-    )
+    val animFrac = rememberPerfFloat(fraction.coerceIn(0f, 1f), "wing_arc")
+    val pulseOn = rememberBlinkPulse(isWarning)
     val measurer = rememberTextMeasurer()
 
     BoxWithConstraints(modifier = modifier) {
-        val hScale = (maxHeight.value / 110f).coerceIn(0.8f, 1.45f)
-        val valSp = (18.5f * hScale).sp
-        val unitSp = (10.5f * hScale).sp
-        val tickSp = (10f * hScale).sp
+        val hScale = (maxHeight.value / 110f).coerceIn(0.75f, 1.65f)
+        val valSp = scaledDpSp(18.5f * hScale)
+        val unitSp = scaledDpSp(10.5f * hScale)
+        val tickSp = scaledDpSp(10f * hScale)
+        val warnActiveColor = if (pulseOn) LuazRed else Color(0xFF751D1D)
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val r = (size.height * 0.78f).coerceAtLeast(42.dp.toPx())
@@ -347,7 +355,11 @@ fun CurvedWingGauge(
             val sweepDeg = if (isLeftSide) 72f else -72f
 
             drawArc(
-                color = ClusterTrack,
+                color = if (isWarning) {
+                    if (pulseOn) Color(0xFF5A1616) else Color(0xFF241114)
+                } else {
+                    ClusterTrack
+                },
                 startAngle = startDeg,
                 sweepAngle = sweepDeg,
                 useCenter = false,
@@ -358,7 +370,7 @@ fun CurvedWingGauge(
 
             if (redZoneAtStart) {
                 drawArc(
-                    color = LuazRed.copy(alpha = 0.55f),
+                    color = if (isWarning) warnActiveColor.copy(alpha = 0.9f) else LuazRed.copy(alpha = 0.55f),
                     startAngle = startDeg,
                     sweepAngle = sweepDeg * 0.22f,
                     useCenter = false,
@@ -369,7 +381,7 @@ fun CurvedWingGauge(
             }
             if (redZoneAtEnd) {
                 drawArc(
-                    color = LuazRed.copy(alpha = 0.55f),
+                    color = if (isWarning) warnActiveColor.copy(alpha = 0.9f) else LuazRed.copy(alpha = 0.55f),
                     startAngle = startDeg + sweepDeg * 0.78f,
                     sweepAngle = sweepDeg * 0.22f,
                     useCenter = false,
@@ -382,7 +394,7 @@ fun CurvedWingGauge(
             val activeSweep = sweepDeg * animFrac
             if (abs(activeSweep) > 0.5f) {
                 drawArc(
-                    color = if (isWarning) LuazRed else LuazAmber,
+                    color = if (isWarning) warnActiveColor else LuazAmber,
                     startAngle = startDeg,
                     sweepAngle = activeSweep,
                     useCenter = false,
@@ -435,7 +447,7 @@ fun CurvedWingGauge(
             Icon(
                 imageVector = icon,
                 contentDescription = unitText,
-                tint = if (isWarning) LuazRed else TextSecondary,
+                tint = if (isWarning) warnActiveColor else TextSecondary,
                 modifier = Modifier.size((16f * hScale).dp)
             )
             Text(
@@ -446,7 +458,7 @@ fun CurvedWingGauge(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
-                color = if (isWarning) LuazRed else TextPrimary
+                color = if (isWarning) warnActiveColor else TextPrimary
             )
             Text(
                 text = unitText,
@@ -466,18 +478,22 @@ fun CompactLinearGaugeBar(
     fraction: Float,
     isWarning: Boolean,
     icon: ImageVector,
+    valueColor: Color = TextPrimary,
     modifier: Modifier = Modifier
 ) {
-    val animFrac by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "linear_bar"
-    )
+    val animFrac = rememberPerfFloat(fraction.coerceIn(0f, 1f), "linear_bar")
+    val pulseOn = rememberBlinkPulse(isWarning)
+    val warnColor = if (pulseOn) LuazRed else Color(0xFF7D2020)
+
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(ClusterSurface)
-            .border(1.dp, ClusterBezel, RoundedCornerShape(8.dp))
+            .background(if (isWarning && pulseOn) Color(0xFF241115) else ClusterSurface)
+            .border(
+                width = if (isWarning) 1.4.dp else 1.dp,
+                color = if (isWarning) warnColor else ClusterBezel,
+                shape = RoundedCornerShape(8.dp)
+            )
             .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(
@@ -492,7 +508,7 @@ fun CompactLinearGaugeBar(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (isWarning) LuazRed else TextSecondary,
+                    tint = if (isWarning) warnColor else TextSecondary,
                     modifier = Modifier.size(12.dp)
                 )
                 Text(
@@ -512,23 +528,29 @@ fun CompactLinearGaugeBar(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
-                color = if (isWarning) LuazRed else TextPrimary
+                color = if (isWarning) warnColor else valueColor
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(5.dp)
                 .clip(RoundedCornerShape(50))
-                .background(ClusterTrack)
+                .background(
+                    if (isWarning) {
+                        if (pulseOn) Color(0xFF5A1616) else Color(0xFF241114)
+                    } else {
+                        ClusterTrack
+                    }
+                )
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(animFrac)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
-                    .background(if (isWarning) LuazRed else LuazAmber)
+                    .background(if (isWarning) warnColor else LuazAmber)
             )
         }
     }
@@ -537,8 +559,15 @@ fun CompactLinearGaugeBar(
 @Composable
 fun CompactFourBarGrid(
     telemetry: VehicleTelemetry,
+    tempWarningC: Int = 110,
+    oilPressureMinBar: Float = 1.0f,
+    fuelWarningPercent: Int = 15,
+    voltageMinV: Float = 11.5f,
+    voltageMaxV: Float = 15.2f,
+    valueColor: Color = TextPrimary,
     modifier: Modifier = Modifier
 ) {
+    val isConnected = telemetry.dataSource != TelemetrySource.DISCONNECTED
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -551,17 +580,18 @@ fun CompactFourBarGrid(
                 label = "МАСЛО °C",
                 valueText = "${telemetry.oilTempC}°",
                 fraction = (telemetry.oilTempC - 40f) / 90f,
-                isWarning = telemetry.oilTempC > 110,
+                isWarning = telemetry.oilTempC > tempWarningC,
                 icon = Icons.Default.Thermostat,
+                valueColor = valueColor,
                 modifier = Modifier.weight(1f)
             )
             CompactLinearGaugeBar(
                 label = "ДАВЛ.",
                 valueText = "${formatOneDecimal(telemetry.oilPressureBar)}б",
                 fraction = telemetry.oilPressureBar / 6f,
-                isWarning = telemetry.dataSource != TelemetrySource.DISCONNECTED &&
-                    telemetry.oilPressureBar < 1.0f,
+                isWarning = isConnected && telemetry.oilPressureBar < oilPressureMinBar,
                 icon = Icons.Default.OilBarrel,
+                valueColor = valueColor,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -573,18 +603,18 @@ fun CompactFourBarGrid(
                 label = "БАК",
                 valueText = "${telemetry.fuelPercent}%",
                 fraction = telemetry.fuelPercent / 100f,
-                isWarning = telemetry.dataSource != TelemetrySource.DISCONNECTED &&
-                    telemetry.fuelPercent < 15,
+                isWarning = isConnected && fuelWarningPercent > 0 && telemetry.fuelPercent <= fuelWarningPercent,
                 icon = Icons.Default.LocalGasStation,
+                valueColor = valueColor,
                 modifier = Modifier.weight(1f)
             )
             CompactLinearGaugeBar(
                 label = "СЕТЬ",
                 valueText = "${formatOneDecimal(telemetry.voltage)}В",
                 fraction = (telemetry.voltage - 10f) / 6f,
-                isWarning = telemetry.dataSource != TelemetrySource.DISCONNECTED &&
-                    (telemetry.voltage < 11.8f || telemetry.voltage > 15.2f),
+                isWarning = isConnected && (telemetry.voltage < voltageMinV || telemetry.voltage > voltageMaxV),
                 icon = Icons.Default.BatteryChargingFull,
+                valueColor = valueColor,
                 modifier = Modifier.weight(1f)
             )
         }

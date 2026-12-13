@@ -10,7 +10,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #090b0f;
+      background: #07080a;
       color: #f3f4f6;
       font-family: 'Roboto', 'Segoe UI', Arial, sans-serif;
       -webkit-user-select: none;
@@ -24,52 +24,74 @@
       height: 100%;
       display: block;
     }
-    .top-actions {
+    #clusterSvg text {
+      font-variant-numeric: tabular-nums;
+    }
+    #hudOverlay {
       position: fixed;
-      top: 8px;
-      right: 10px;
-      z-index: 20;
+      top: 10px;
+      right: 12px;
+      z-index: 25;
       display: -webkit-flex;
       display: flex;
       -webkit-align-items: center;
       align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      -webkit-transition: opacity 0.22s ease;
+      transition: opacity 0.22s ease;
     }
-    .top-left-badge {
-      position: fixed;
-      top: 8px;
-      left: 10px;
-      z-index: 20;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(20, 24, 32, 0.85);
-      border: 1px solid #262c38;
-      color: #f5b82e;
+    #hudOverlay.visible {
+      opacity: 1;
+      pointer-events: auto;
     }
     .btn-mini {
-      background: rgba(22, 26, 35, 0.88);
+      background: rgba(20, 24, 32, 0.92);
       color: #e5e7eb;
-      border: 1px solid #2c3342;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 11px;
+      border: 1px solid #353d4f;
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      margin-left: 6px;
+      margin-left: 8px;
     }
     .btn-mini.amber {
-      color: #f5b82e;
-      border-color: rgba(245, 184, 46, 0.45);
+      background: #f5b82e;
+      color: #0b0e13;
+      border-color: #f5b82e;
+    }
+    #nightOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      display: none;
+      background: rgba(0, 0, 0, 0.34);
+    }
+    #spdLimBadge {
+      position: fixed;
+      top: 10px;
+      left: 12px;
+      z-index: 35;
+      pointer-events: none;
+      display: none;
+      background: rgba(211, 47, 47, 0.92);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 800;
     }
   </style>
 </head>
 <body>
-  <div class="top-left-badge" id="srcBadge">WEB • ПОДКЛЮЧЕНИЕ</div>
-  <div class="top-actions">
-    <button class="btn-mini amber" onclick="toggleBars()">⛶ ЭКРАН</button>
-    <button class="btn-mini" onclick="returnToApp()">МЕНЮ</button>
+  <div id="nightOverlay"></div>
+  <div id="spdLimBadge"></div>
+  <!-- Hidden by default so Web Mode is 100% pure instruments. Tap anywhere to reveal for 4s -->
+  <div id="hudOverlay">
+    <button class="btn-mini" onclick="toggleBars(event)">⛶ Экран</button>
+    <button class="btn-mini amber" onclick="openAppMenu(event)">Меню</button>
   </div>
 
   <svg id="clusterSvg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
@@ -84,190 +106,434 @@
         <stop offset="85%" stop-color="#0b0d12" />
         <stop offset="100%" stop-color="#080a0d" />
       </radialGradient>
+      <radialGradient id="tacticDialBg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#1f1912" />
+        <stop offset="100%" stop-color="#0a0b0e" />
+      </radialGradient>
+      <radialGradient id="rallyDialBg" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#20242b" />
+        <stop offset="100%" stop-color="#101215" />
+      </radialGradient>
       <linearGradient id="needleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
         <stop offset="0%" stop-color="#ff6a1a" />
         <stop offset="70%" stop-color="#f5b82e" />
         <stop offset="100%" stop-color="#7c2d12" />
       </linearGradient>
+      <linearGradient id="lcdBgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#d69f3d" />
+        <stop offset="100%" stop-color="#b98229" />
+      </linearGradient>
+      <clipPath id="clsTapeClip">
+        <rect x="335" y="42" width="330" height="32" rx="6" />
+      </clipPath>
+      <clipPath id="tacticTapeClip">
+        <rect x="335" y="42" width="330" height="32" rx="6" />
+      </clipPath>
+      <clipPath id="rallyTapeClip">
+        <rect x="335" y="42" width="330" height="32" rx="6" />
+      </clipPath>
     </defs>
 
-    <rect x="0" y="0" width="1000" height="600" fill="url(#bgGlow)" />
+    <!-- ====================================================================== -->
+    <!-- THEME 0: LUAZ CLASSIC AMBER                                            -->
+    <!-- ====================================================================== -->
+    <g id="themeClassic">
+      <rect id="classicBgRect" x="-300" y="0" width="1600" height="600" fill="url(#bgGlow)" />
 
-    <!-- TOP CENTER TURN SIGNALS & HAZARD + ARC DOTS -->
-    <g id="topSignals">
-      <!-- Left green turn arrow -->
-      <polygon id="turnLArrow" points="418,28 438,15 438,23 456,23 456,33 438,33 438,41" fill="#232b29" />
-      <!-- Hazard warning triangle -->
-      <polygon id="hazTri" points="500,13 517,42 483,42" fill="none" stroke="#362629" stroke-width="3" stroke-linejoin="round" />
-      <rect id="hazBar" x="498.5" y="23" width="3" height="10" rx="1.5" fill="#362629" />
-      <circle id="hazDot" cx="500" cy="37" r="1.8" fill="#362629" />
-      <!-- Right green turn arrow -->
-      <polygon id="turnRArrow" points="582,28 562,15 562,23 544,23 544,33 562,33 562,41" fill="#232b29" />
-      <!-- Decorative status LED dots curving above dial -->
-      <g id="topDots"></g>
+      <g id="topSignals">
+        <polygon id="turnLArrow" points="418,22 438,10 438,17 456,17 456,27 438,27 438,34" fill="#232b29" />
+        <polygon id="hazTri" points="500,8 516,35 484,35" fill="none" stroke="#362629" stroke-width="2.8" stroke-linejoin="round" />
+        <rect id="hazBar" x="498.5" y="17" width="3" height="9" rx="1.5" fill="#362629" />
+        <circle id="hazDot" cx="500" cy="30" r="1.6" fill="#362629" />
+        <polygon id="turnRArrow" points="582,22 562,10 562,17 544,17 544,27 562,27 562,34" fill="#232b29" />
+        <rect x="335" y="42" width="330" height="32" rx="6" fill="#0e1014" stroke="#f5b82e" stroke-opacity="0.35" stroke-width="1.2" />
+        <g id="clsCompassTape" clip-path="url(#clsTapeClip)"></g>
+        <polygon points="500,56 495,43 505,43" fill="#ff6a1a" />
+        <rect x="434" y="76" width="132" height="23" rx="5" fill="#17191f" stroke="#f5b82e" stroke-opacity="0.7" stroke-width="1.3" />
+        <text id="clsHdgBadge" x="500" y="92" text-anchor="middle" fill="#f5b82e" font-size="14.5" font-weight="800">▲ 215° ЮЗ</text>
+      </g>
+
+      <g id="cardRear" style="opacity:0">
+        <rect x="24" y="12" width="166" height="92" rx="14" fill="#1b1810" stroke="#f5b82e" stroke-opacity="0.55" stroke-width="1.5" />
+        <g id="rearIcon" transform="translate(80, 17)"></g>
+        <text id="rearTxt" x="107" y="94" text-anchor="middle" fill="#f5b82e" font-size="12.5" font-weight="800" letter-spacing="0.5">ЗАДНИЙ МОСТ</text>
+      </g>
+
+      <g id="cardLock" style="opacity:0">
+        <rect x="810" y="12" width="166" height="92" rx="14" fill="#1b1810" stroke="#f5b82e" stroke-opacity="0.55" stroke-width="1.5" />
+        <g id="lockIcon" transform="translate(866, 17)"></g>
+        <text id="lockTxt" x="893" y="94" text-anchor="middle" fill="#f5b82e" font-size="12.5" font-weight="800" letter-spacing="0.5">БЛОКИРОВКА</text>
+      </g>
+
+      <g id="centerDial">
+        <circle cx="500" cy="292" r="190" fill="url(#dialInner)" stroke="#232934" stroke-width="3" />
+        <circle cx="500" cy="292" r="179" fill="none" stroke="#181d26" stroke-width="1.5" />
+        <path id="rpmTrack" fill="none" stroke="#1e2430" stroke-width="10" stroke-linecap="butt" />
+        <path id="rpmRedZone" fill="none" stroke="#7f1d1d" stroke-width="10" stroke-linecap="butt" />
+        <path id="rpmActive" fill="none" stroke="#f5b82e" stroke-width="10" stroke-linecap="butt" />
+        <g id="rpmTicks"></g>
+        <g id="rpmNeedleGroup" transform="rotate(225 500 292)">
+          <polygon points="500,126 505,198 500,209 495,198" fill="url(#needleGrad)" />
+          <polygon points="500,126 502.5,195 497.5,195" fill="#ffb347" opacity="0.85" />
+        </g>
+        <text id="spdVal" x="500" y="284" text-anchor="middle" fill="#f9fafb" font-size="78" font-weight="800">0</text>
+        <text x="500" y="310" text-anchor="middle" fill="#9ca3af" font-size="15" font-weight="600">км/ч</text>
+        <text id="gearVal" x="500" y="358" text-anchor="middle" fill="#f9fafb" font-size="38" font-weight="800">N</text>
+        <text id="odoVal" x="500" y="396" text-anchor="middle" fill="#9ca3af" font-size="13.5" font-weight="500">ОДО 12 345,6 км</text>
+        <text x="500" y="454" text-anchor="middle" fill="#6b7280" font-size="11.5" font-weight="600">×1000 об/мин</text>
+      </g>
+
+      <g id="leftWing">
+        <g id="arcOilT"></g>
+        <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(198,162)">
+          <rect x="4" y="0" width="6" height="17" rx="3" />
+          <circle cx="7" cy="20" r="4.5" fill="#9ca3af" />
+          <line x1="12" y1="5" x2="16" y2="5" />
+          <line x1="12" y1="10" x2="16" y2="10" />
+        </g>
+        <text id="oilTVal" x="242" y="182" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">88</text>
+        <text x="242" y="201" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">°C</text>
+        <g id="arcFuel"></g>
+        <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(194,394)">
+          <rect x="0" y="2" width="13" height="20" rx="2" />
+          <rect x="3" y="5" width="7" height="6" rx="1" fill="#9ca3af" />
+          <path d="M 13 7 L 17 10 L 17 19 A 2 2 0 0 1 13 19" />
+        </g>
+        <text id="fuelVal" x="242" y="410" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">58</text>
+        <text x="242" y="429" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">%</text>
+      </g>
+
+      <g id="rightWing">
+        <g id="arcOilP"></g>
+        <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(788,162)">
+          <path d="M 0 14 L 16 14 L 22 6 L 26 8 M 5 14 L 5 8 L 13 8 L 16 14 M 0 14 L -3 9 L 2 9" />
+        </g>
+        <text id="oilPVal" x="756" y="182" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">3,4</text>
+        <text x="756" y="201" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">бар</text>
+        <text x="805" y="280" text-anchor="middle" fill="#9ca3af" font-size="11" font-weight="700" letter-spacing="1.2">ВРЕМЯ</text>
+        <polygon points="846,295 832,287 832,303" fill="#f5b82e" />
+        <text id="timeVal" x="795" y="316" text-anchor="middle" fill="#f9fafb" font-size="26" font-weight="800">10:10</text>
+        <g id="arcVolt"></g>
+        <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(788,396)">
+          <rect x="0" y="4" width="22" height="14" rx="2" />
+          <rect x="4" y="1" width="4" height="3" fill="#9ca3af" />
+          <rect x="14" y="1" width="4" height="3" fill="#9ca3af" />
+          <line x1="5" y1="11" x2="9" y2="11" />
+          <line x1="13" y1="11" x2="17" y2="11" />
+          <line x1="15" y1="9" x2="15" y2="13" />
+        </g>
+        <text id="voltVal" x="756" y="410" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">14,1</text>
+        <text x="756" y="429" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">В</text>
+      </g>
+
+      <g id="cardLow">
+        <rect x="24" y="486" width="166" height="98" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
+        <rect id="lowBox" x="78" y="497" width="58" height="58" rx="11" fill="none" stroke="#4b5563" stroke-width="3.6" />
+        <text id="lowL" x="107" y="538" text-anchor="middle" fill="#4b5563" font-size="36" font-weight="800">L</text>
+        <text id="lowTxt" x="107" y="575" text-anchor="middle" fill="#6b7280" font-size="12.5" font-weight="800" letter-spacing="0.5">РАЗДАТКА</text>
+      </g>
+
+      <g id="cardInc">
+        <rect x="275" y="486" width="450" height="100" rx="15" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
+        <g id="pitchGroup" transform="rotate(0 342 536)"></g>
+        <text x="435" y="520" text-anchor="middle" fill="#9ca3af" font-size="12.5" font-weight="700" letter-spacing="0.7">ТАНГАЖ</text>
+        <text id="pitchVal" x="435" y="556" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">+0°</text>
+        <g id="rollGroup" transform="rotate(0 556 536)"></g>
+        <text x="648" y="520" text-anchor="middle" fill="#9ca3af" font-size="12.5" font-weight="700" letter-spacing="0.7">КРЕН</text>
+        <text id="rollVal" x="648" y="556" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">0°</text>
+      </g>
+
+      <g id="cardBrake">
+        <rect x="810" y="486" width="166" height="98" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
+        <g id="brakeSym" stroke="#4b5563" fill="none" transform="translate(893, 526) scale(1.42) translate(-711, -529)">
+          <circle cx="711" cy="529" r="14" stroke-width="2.6" />
+          <path d="M 692 517 A 22 22 0 0 0 692 541" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M 730 517 A 22 22 0 0 1 730 541" stroke-width="2.6" stroke-linecap="round" />
+          <rect x="709.5" y="520" width="3" height="10" rx="1.5" fill="#4b5563" stroke="none" />
+          <circle cx="711" cy="535" r="1.8" fill="#4b5563" stroke="none" />
+        </g>
+        <text id="brakeTxt" x="893" y="575" text-anchor="middle" fill="#6b7280" font-size="12.5" font-weight="800" letter-spacing="0.5">ТОРМОЗ</text>
+      </g>
     </g>
 
-    <!-- TOP LEFT CARD: ЗАДНИЙ МОСТ -->
-    <g id="cardRear">
-      <rect x="236" y="16" width="106" height="88" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
-      <!-- Top-down 4x4 LuAZ axle diagram -->
-      <g id="rearIcon" stroke="#4b5563" fill="#4b5563">
-        <!-- Front wheels & axle -->
-        <rect x="266" y="27" width="8" height="16" rx="2" />
-        <rect x="304" y="27" width="8" height="16" rx="2" />
-        <line x1="274" y1="35" x2="304" y2="35" stroke-width="3" />
-        <!-- Driveshaft -->
-        <line x1="289" y1="35" x2="289" y2="62" stroke-width="3" />
-        <!-- Rear wheels & axle -->
-        <rect x="266" y="54" width="8" height="16" rx="2" />
-        <rect x="304" y="54" width="8" height="16" rx="2" />
-        <line x1="274" y1="62" x2="304" y2="62" stroke-width="3" />
-        <circle cx="289" cy="62" r="5" fill="#11151d" stroke-width="2.5" />
+    <!-- ====================================================================== -->
+    <!-- THEME 1: OFFROAD TACTIC (Image 1)                                      -->
+    <!-- ====================================================================== -->
+    <g id="themeTactic" style="display:none">
+      <rect id="tacBgRect" x="-300" y="0" width="1600" height="600" fill="#07080a" />
+
+      <g id="tacLeftTop">
+        <polygon id="tacTurnL" points="28,46 52,32 52,41 72,41 72,51 52,51 52,60" fill="#1f2723" />
+        <g id="tacRearGroup" style="opacity:0">
+          <g id="tacRearIcon" transform="translate(96,24)"></g>
+          <text x="196" y="41" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">ЗАДНИЙ МОСТ</text>
+          <text id="tacRearTxt" x="196" y="65" text-anchor="middle" fill="#f6c258" font-size="22" font-weight="800">ВКЛ</text>
+        </g>
       </g>
-      <text id="rearTxt" x="289" y="92" text-anchor="middle" fill="#6b7280" font-size="10.5" font-weight="700" letter-spacing="0.5">ЗАДНИЙ МОСТ</text>
+
+      <!-- Hazard & Sliding Compass Tape -->
+      <g id="tacCenterTop">
+        <polygon id="tacHazTri" points="500,10 516,36 484,36" fill="none" stroke="#7b2520" stroke-width="2.8" stroke-linejoin="round" />
+        <rect id="tacHazBar" x="498.5" y="19" width="3" height="9" rx="1.5" fill="#7b2520" />
+        <circle id="tacHazDot" cx="500" cy="32" r="1.6" fill="#7b2520" />
+        <rect x="335" y="42" width="330" height="32" rx="6" fill="#0e1014" stroke="#4a3b23" stroke-width="1.2" />
+        <g id="tacCompassTape" clip-path="url(#tacticTapeClip)"></g>
+        <polygon points="500,56 495,43 505,43" fill="#ff6a1a" />
+        <rect x="434" y="76" width="132" height="25" rx="5" fill="#17191f" stroke="#f6c258" stroke-opacity="0.7" stroke-width="1.4" />
+        <text id="tacHdgBadge" x="500" y="94" text-anchor="middle" fill="#f6c258" font-size="15.5" font-weight="800">▲ 215° ЮЗ</text>
+      </g>
+
+      <g id="tacRightTop">
+        <g id="tacLockGroup" style="opacity:0">
+          <text x="748" y="41" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">БЛОКИРОВКА</text>
+          <text id="tacLockTxt" x="748" y="65" text-anchor="middle" fill="#f6c258" font-size="22" font-weight="800">ВКЛ</text>
+          <g id="tacLockIcon" transform="translate(816,24)"></g>
+        </g>
+        <polygon id="tacTurnR" points="972,46 948,32 948,41 928,41 928,51 948,51 948,60" fill="#1f2723" />
+      </g>
+
+      <!-- Left Contoured Wing -->
+      <g id="tacLeftWing">
+        <path d="M 38 134 L 254 134 L 286 184 L 256 300 L 286 416 L 254 466 L 38 466 L 18 442 L 18 158 Z" fill="#121419" stroke="#4a3b23" stroke-width="1.8" />
+        <path id="tacOilPTrk" d="M 48 282 Q 36 220 48 158" fill="none" stroke="#232730" stroke-width="9.5" stroke-linecap="round" />
+        <line id="tacOilPBar" x1="48" y1="282" x2="48" y2="208" stroke="#f6c258" stroke-width="9.5" stroke-linecap="round" />
+        <text x="66" y="164" fill="#ef3b2d" font-size="10" font-weight="700">6</text>
+        <text x="66" y="284" fill="#ef3b2d" font-size="10" font-weight="700">0</text>
+        <text x="155" y="166" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">ДАВЛ. МАСЛА</text>
+        <text id="tacOilPVal" x="155" y="196" text-anchor="middle" fill="#f6c258" font-size="25" font-weight="800">3,4 бар</text>
+
+        <circle cx="155" cy="300" r="64" fill="#0a0c10" stroke="#4a3b23" stroke-width="1.5" />
+        <line x1="96" y1="300" x2="214" y2="300" stroke="#ef3b2d" stroke-width="2.4" />
+        <g id="tacFrontCarGroup" transform="rotate(0 155 300)">
+          <path d="M 118 312 L 118 294 L 138 292 L 147 274 L 185 274 L 189 312 Z" fill="none" stroke="#f6c258" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M 149 278 L 181 278 L 181 291 L 142 291 Z" fill="none" stroke="#f6c258" stroke-width="1.5" />
+          <circle cx="132" cy="314" r="9" fill="#0a0c10" stroke="#f6c258" stroke-width="2.4" />
+          <circle cx="132" cy="314" r="3" fill="#f6c258" />
+          <circle cx="175" cy="314" r="9" fill="#0a0c10" stroke="#f6c258" stroke-width="2.4" />
+          <circle cx="175" cy="314" r="3" fill="#f6c258" />
+        </g>
+
+        <path id="tacOilTTrk" d="M 48 444 Q 36 382 48 320" fill="none" stroke="#232730" stroke-width="9.5" stroke-linecap="round" />
+        <line id="tacOilTBar" x1="48" y1="444" x2="48" y2="375" stroke="#f6c258" stroke-width="9.5" stroke-linecap="round" />
+        <text x="66" y="326" fill="#ef3b2d" font-size="10" font-weight="700">130</text>
+        <text x="66" y="446" fill="#d1a04b" font-size="10" font-weight="700">20</text>
+        <text x="155" y="408" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">ТЕМП. МАСЛА</text>
+        <text id="tacOilTVal" x="155" y="438" text-anchor="middle" fill="#f6c258" font-size="25" font-weight="800">88 °C</text>
+      </g>
+
+      <!-- Center Tactical Dial -->
+      <g id="tacCenterDial">
+        <circle cx="500" cy="300" r="196" fill="url(#tacticDialBg)" />
+        <path id="tacOuterAmberGlow" fill="none" stroke="#f6c258" stroke-width="10" opacity="0.22" />
+        <path id="tacOuterCrimsonGlow" fill="none" stroke="#ef3b2d" stroke-width="10" opacity="0.26" />
+        <path id="tacOuterAmber" fill="none" stroke="#f6c258" stroke-width="4" />
+        <path id="tacOuterCrimson" fill="none" stroke="#ef3b2d" stroke-width="4" />
+        <circle cx="500" cy="300" r="108" fill="none" stroke="#85662f" stroke-width="2" />
+        <g id="tacRpmTicks"></g>
+        <g id="tacNeedleGroup" transform="rotate(225 500 300)">
+          <polygon points="500,126 504,195 500,204 496,195" fill="#ff6a1a" />
+        </g>
+        <text id="tacSpdVal" x="500" y="294" text-anchor="middle" fill="#f6c258" font-size="76" font-weight="800">46</text>
+        <text x="500" y="320" text-anchor="middle" fill="#d1a04b" font-size="15" font-weight="600">км/ч</text>
+        <rect x="478" y="334" width="44" height="32" rx="6" fill="#1d1a13" stroke="#85662f" stroke-width="1.5" />
+        <text id="tacGearVal" x="500" y="358" text-anchor="middle" fill="#f6c258" font-size="24" font-weight="800">N</text>
+        <text id="tacOdoVal" x="500" y="446" text-anchor="middle" fill="#f6c258" font-size="16" font-weight="700">ОДО 12 345,6 км</text>
+      </g>
+
+      <!-- Right Contoured Wing -->
+      <g id="tacRightWing">
+        <path d="M 962 134 L 746 134 L 714 184 L 744 300 L 714 416 L 746 466 L 962 466 L 982 442 L 982 158 Z" fill="#121419" stroke="#4a3b23" stroke-width="1.8" />
+        <path id="tacVoltTrk" d="M 952 282 Q 964 220 952 158" fill="none" stroke="#232730" stroke-width="9.5" stroke-linecap="round" />
+        <line id="tacVoltBar" x1="952" y1="282" x2="952" y2="208" stroke="#f6c258" stroke-width="9.5" stroke-linecap="round" />
+        <text x="934" y="164" text-anchor="end" fill="#ef3b2d" font-size="10" font-weight="700">16</text>
+        <text x="934" y="284" text-anchor="end" fill="#ef3b2d" font-size="10" font-weight="700">10</text>
+        <text x="845" y="166" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">БОРТСЕТЬ</text>
+        <text id="tacVoltVal" x="845" y="196" text-anchor="middle" fill="#f6c258" font-size="25" font-weight="800">14,1 В</text>
+
+        <circle cx="845" cy="300" r="64" fill="#0a0c10" stroke="#4a3b23" stroke-width="1.5" />
+        <line x1="786" y1="300" x2="904" y2="300" stroke="#ef3b2d" stroke-width="2.4" />
+        <g id="tacRearCarGroup" transform="rotate(0 845 300)">
+          <rect x="821" y="274" width="48" height="22" rx="4" fill="none" stroke="#f6c258" stroke-width="2.2" />
+          <rect x="827" y="278" width="36" height="12" rx="2" fill="none" stroke="#f6c258" stroke-width="1.6" />
+          <rect x="815" y="294" width="60" height="20" rx="4" fill="none" stroke="#f6c258" stroke-width="2.2" />
+          <circle cx="825" cy="303" r="4.5" fill="none" stroke="#f6c258" stroke-width="1.8" />
+          <circle cx="865" cy="303" r="4.5" fill="none" stroke="#f6c258" stroke-width="1.8" />
+          <rect x="836" y="299" width="18" height="8" rx="1.5" fill="none" stroke="#f6c258" stroke-width="1.4" />
+          <rect x="812" y="309" width="10" height="14" rx="2" fill="#f6c258" />
+          <rect x="868" y="309" width="10" height="14" rx="2" fill="#f6c258" />
+        </g>
+
+        <path id="tacFuelTrk" d="M 952 444 Q 964 382 952 320" fill="none" stroke="#232730" stroke-width="9.5" stroke-linecap="round" />
+        <line id="tacFuelBar" x1="952" y1="444" x2="952" y2="375" stroke="#f6c258" stroke-width="9.5" stroke-linecap="round" />
+        <text x="934" y="326" text-anchor="end" fill="#d1a04b" font-size="10" font-weight="700">1/1</text>
+        <text x="934" y="446" text-anchor="end" fill="#ef3b2d" font-size="10" font-weight="700">0</text>
+        <text x="845" y="408" text-anchor="middle" fill="#d1a04b" font-size="11" font-weight="700">БАК</text>
+        <text id="tacFuelVal" x="845" y="438" text-anchor="middle" fill="#f6c258" font-size="25" font-weight="800">58 %</text>
+      </g>
+
+      <!-- Bottom Strip -->
+      <g id="tacLeftBottom">
+        <text x="150" y="534" text-anchor="middle" fill="#d1a04b" font-size="12.5" font-weight="700">ТАНГАЖ</text>
+        <text id="tacPitchVal" x="150" y="566" text-anchor="middle" fill="#f6c258" font-size="28" font-weight="800">+7°</text>
+      </g>
+
+      <g id="tacCenterBottom">
+        <rect x="464" y="497" width="72" height="22" rx="5" fill="#13151b" stroke="#85662f" stroke-width="1.2" />
+        <text id="tacClockVal" x="500" y="513" text-anchor="middle" fill="#f6c258" font-size="14" font-weight="800">12:00</text>
+        <g id="tacBrakeL" stroke="#5a2220" fill="none">
+          <circle cx="370" cy="552" r="14" stroke-width="2.5" />
+          <path d="M 351 540 A 22 22 0 0 0 351 564" stroke-width="2.5" />
+          <path d="M 389 540 A 22 22 0 0 1 389 564" stroke-width="2.5" />
+          <rect x="368.5" y="543" width="3" height="10" rx="1.5" fill="#5a2220" stroke="none" />
+          <circle cx="370" cy="558" r="1.8" fill="#5a2220" stroke="none" />
+        </g>
+        <rect id="tacLowBox" x="480" y="531" width="40" height="40" rx="9" fill="none" stroke="#434954" stroke-width="2.8" />
+        <text id="tacLowL" x="500" y="560" text-anchor="middle" fill="#434954" font-size="24" font-weight="800">L</text>
+        <g id="tacBrakeR" stroke="#5a2220" fill="none">
+          <circle cx="630" cy="552" r="14" stroke-width="2.5" />
+          <path d="M 611 540 A 22 22 0 0 0 611 564" stroke-width="2.5" />
+          <path d="M 649 540 A 22 22 0 0 1 649 564" stroke-width="2.5" />
+          <rect x="628.5" y="543" width="3" height="10" rx="1.5" fill="#5a2220" stroke="none" />
+          <circle cx="630" cy="558" r="1.8" fill="#5a2220" stroke="none" />
+        </g>
+      </g>
+
+      <g id="tacRightBottom">
+        <text x="850" y="534" text-anchor="middle" fill="#d1a04b" font-size="12.5" font-weight="700">КРЕН</text>
+        <text id="tacRollVal" x="850" y="566" text-anchor="middle" fill="#f6c258" font-size="28" font-weight="800">-4°</text>
+      </g>
     </g>
 
-    <!-- TOP RIGHT CARD: БЛОКИРОВКА -->
-    <g id="cardLock">
-      <rect x="658" y="16" width="106" height="88" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
-      <g id="lockIcon" stroke="#4b5563" fill="#4b5563">
-        <rect x="688" y="27" width="8" height="16" rx="2" />
-        <rect x="726" y="27" width="8" height="16" rx="2" />
-        <line x1="696" y1="35" x2="726" y2="35" stroke-width="3" />
-        <line x1="711" y1="35" x2="711" y2="62" stroke-width="3" />
-        <rect x="688" y="54" width="8" height="16" rx="2" />
-        <rect x="726" y="54" width="8" height="16" rx="2" />
-        <line x1="696" y1="62" x2="726" y2="62" stroke-width="3" />
-        <!-- Padlock symbol on diff -->
-        <rect x="705" y="57" width="12" height="10" rx="2" fill="#11151d" stroke-width="2" />
-        <path d="M 708 57 L 708 53 A 3 3 0 0 1 714 53 L 714 57" fill="none" stroke-width="2" />
+    <!-- ====================================================================== -->
+    <!-- THEME 2: RETRO RALLY / VEGLIA 4x4 (Image 2)                            -->
+    <!-- ====================================================================== -->
+    <g id="themeRally" style="display:none">
+      <rect id="ralBgRect" x="-300" y="0" width="1600" height="600" fill="#111316" />
+
+      <g id="ralLeftTop">
+        <rect x="22" y="20" width="70" height="52" rx="10" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <polygon id="ralTurnL" points="42,46 58,34 58,42 74,42 74,50 58,50 58,58" fill="#1f2723" />
+        <g id="ralRearGroup" style="opacity:0">
+          <rect x="104" y="20" width="196" height="52" rx="10" fill="#191c21" stroke="#f1ca7a" stroke-opacity="0.55" stroke-width="1.5" />
+          <text x="172" y="40" text-anchor="middle" fill="#b59657" font-size="11" font-weight="700">ЗАДНИЙ МОСТ</text>
+          <text id="ralRearTxt" x="172" y="61" text-anchor="middle" fill="#f1ca7a" font-size="16" font-weight="800">ВКЛ</text>
+          <g id="ralRearIcon" transform="translate(248,26)"></g>
+        </g>
       </g>
-      <text id="lockTxt" x="711" y="92" text-anchor="middle" fill="#6b7280" font-size="10.5" font-weight="700" letter-spacing="0.5">БЛОКИРОВКА</text>
-    </g>
 
-    <!-- CENTER TACHOMETER + SPEEDOMETER DIAL -->
-    <g id="centerDial">
-      <circle cx="500" cy="295" r="216" fill="url(#dialInner)" stroke="#232934" stroke-width="3" />
-      <circle cx="500" cy="295" r="203" fill="none" stroke="#181d26" stroke-width="1.5" />
-      <!-- Track & Active RPM outer ring -->
-      <path id="rpmTrack" fill="none" stroke="#1e2430" stroke-width="10" stroke-linecap="butt" />
-      <path id="rpmRedZone" fill="none" stroke="#7f1d1d" stroke-width="10" stroke-linecap="butt" />
-      <path id="rpmActive" fill="none" stroke="#f5b82e" stroke-width="10" stroke-linecap="butt" />
-      <!-- Ticks & 0..6 numbers -->
-      <g id="rpmTicks"></g>
-      <!-- Tapered Glowing Orange Needle -->
-      <g id="rpmNeedleGroup" transform="rotate(225 500 295)">
-        <polygon points="500,115 505,195 500,206 495,195" fill="url(#needleGrad)" />
-        <polygon points="500,115 502.5,192 497.5,192" fill="#ffb347" opacity="0.85" />
+      <g id="ralCenterTop">
+        <rect x="448" y="8" width="104" height="30" rx="6" fill="#191c21" stroke="#2d323b" stroke-width="1.2" />
+        <polygon id="ralHazTri" points="500,12 513,34 487,34" fill="none" stroke="#7b2520" stroke-width="2.4" stroke-linejoin="round" />
+        <rect x="335" y="42" width="330" height="32" rx="6" fill="#0e1013" stroke="#2d323b" stroke-width="1.2" />
+        <g id="ralCompassTape" clip-path="url(#rallyTapeClip)"></g>
+        <polygon points="500,56 495,43 505,43" fill="#ff6a1a" />
+        <rect x="448" y="77" width="104" height="20" rx="5" fill="#191c21" stroke="#4b3d1c" stroke-width="1.2" />
+        <text id="ralHdgBadge" x="500" y="91" text-anchor="middle" fill="#f1ca7a" font-size="12" font-weight="800">▲ 215° ЮЗ</text>
       </g>
-      <!-- Center Readouts -->
-      <text id="spdVal" x="500" y="286" text-anchor="middle" fill="#f9fafb" font-size="84" font-weight="800">0</text>
-      <text x="500" y="314" text-anchor="middle" fill="#9ca3af" font-size="16" font-weight="600">км/ч</text>
-      <text id="gearVal" x="500" y="366" text-anchor="middle" fill="#f9fafb" font-size="42" font-weight="800">N</text>
-      <text id="odoVal" x="500" y="408" text-anchor="middle" fill="#9ca3af" font-size="14" font-weight="500">ОДО 12 345,6 км</text>
-      <text x="500" y="470" text-anchor="middle" fill="#6b7280" font-size="12" font-weight="600">×1000 об/мин</text>
-    </g>
 
-    <!-- LEFT WING: OIL TEMP, COMPASS, FUEL -->
-    <g id="leftWing">
-      <g id="arcOilT"></g>
-      <!-- Thermometer icon & value -->
-      <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(198,162)">
-        <rect x="4" y="0" width="6" height="17" rx="3" />
-        <circle cx="7" cy="20" r="4.5" fill="#9ca3af" />
-        <line x1="12" y1="5" x2="16" y2="5" />
-        <line x1="12" y1="10" x2="16" y2="10" />
+      <g id="ralRightTop">
+        <g id="ralLockGroup" style="opacity:0">
+          <rect x="700" y="20" width="196" height="52" rx="10" fill="#191c21" stroke="#ef3b2d" stroke-opacity="0.55" stroke-width="1.5" />
+          <text x="768" y="40" text-anchor="middle" fill="#b59657" font-size="11" font-weight="700">БЛОКИРОВКА</text>
+          <text id="ralLockTxt" x="768" y="61" text-anchor="middle" fill="#ef3b2d" font-size="16" font-weight="800">ВКЛ</text>
+          <g id="ralLockIcon" transform="translate(844,26)"></g>
+        </g>
+        <rect x="908" y="20" width="70" height="52" rx="10" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <polygon id="ralTurnR" points="958,46 942,34 942,42 926,42 926,50 942,50 942,58" fill="#1f2723" />
       </g>
-      <text id="oilTVal" x="242" y="182" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">88</text>
-      <text x="242" y="201" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">°C</text>
 
-      <!-- Compass (КУРС) -->
-      <text x="195" y="280" text-anchor="middle" fill="#9ca3af" font-size="11" font-weight="700" letter-spacing="1.2">КУРС</text>
-      <polygon points="154,295 168,287 168,303" fill="#f5b82e" />
-      <text id="hdgVal" x="218" y="316" text-anchor="middle" fill="#f9fafb" font-size="24" font-weight="800">215° ЮЗ</text>
+      <!-- Left 3 Analog Pods -->
+      <g id="ralLeftWing">
+        <rect id="ralOilPPod" x="22" y="122" width="268" height="114" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <g id="ralOilPDial"></g>
+        <text x="192" y="162" text-anchor="middle" fill="#b59657" font-size="14" font-weight="700">ДАВЛ. МАСЛА</text>
+        <text id="ralOilPVal" x="192" y="203" text-anchor="middle" fill="#f1ca7a" font-size="31" font-weight="800">3,4 бар</text>
 
-      <g id="arcFuel"></g>
-      <!-- Fuel pump icon & value -->
-      <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(194,394)">
-        <rect x="0" y="2" width="13" height="20" rx="2" />
-        <rect x="3" y="5" width="7" height="6" rx="1" fill="#9ca3af" />
-        <path d="M 13 7 L 17 10 L 17 19 A 2 2 0 0 1 13 19" />
+        <rect x="22" y="246" width="268" height="136" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <text id="ralPitchHdr" x="156" y="266" text-anchor="middle" fill="#f1ca7a" font-size="11.5" font-weight="700">ТАНГАЖ +7°</text>
+        <circle cx="156" cy="316" r="42" fill="#0e1013" stroke="#2d323b" stroke-width="1.5" />
+        <line x1="118" y1="336" x2="194" y2="336" stroke="#8f7848" stroke-width="1.3" />
+        <line x1="126" y1="346" x2="186" y2="346" stroke="#5a4b2d" stroke-width="1" />
+        <g id="ralPitchCar" transform="rotate(0 156 316)">
+          <path d="M 134 324 L 134 312 L 150 310 L 157 298 L 180 298 L 182 324 Z" fill="none" stroke="#f1ca7a" stroke-width="2" />
+          <circle cx="145" cy="326" r="5" fill="#0e1013" stroke="#f1ca7a" stroke-width="2" />
+          <circle cx="171" cy="326" r="5" fill="#0e1013" stroke="#f1ca7a" stroke-width="2" />
+        </g>
+        <text id="ralPitchSub" x="156" y="373" text-anchor="middle" fill="#b59657" font-size="10.5" font-weight="700">ГОРИЗОНТ</text>
+
+        <rect id="ralOilTPod" x="22" y="392" width="268" height="114" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <g id="ralOilTDial"></g>
+        <text x="192" y="432" text-anchor="middle" fill="#b59657" font-size="14" font-weight="700">ТЕМП. МАСЛА</text>
+        <text id="ralOilTVal" x="192" y="473" text-anchor="middle" fill="#f1ca7a" font-size="31" font-weight="800">88 °C</text>
       </g>
-      <text id="fuelVal" x="242" y="410" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">58</text>
-      <text x="242" y="429" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">%</text>
-    </g>
 
-    <!-- RIGHT WING: OIL PRESSURE, TIME, VOLTMETER -->
-    <g id="rightWing">
-      <g id="arcOilP"></g>
-      <!-- Oil can icon & value -->
-      <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(788,162)">
-        <path d="M 0 14 L 16 14 L 22 6 L 26 8 M 5 14 L 5 8 L 13 8 L 16 14 M 0 14 L -3 9 L 2 9" />
+      <!-- Center Analog Veglia Dial -->
+      <g id="ralCenterDial">
+        <circle cx="500" cy="300" r="190" fill="#1e2229" stroke="#353b45" stroke-width="3" />
+        <circle cx="500" cy="300" r="178" fill="url(#rallyDialBg)" stroke="#0a0b0d" stroke-width="3" />
+        <g id="ralRpmTicks"></g>
+        <g id="ralNeedleGroup" transform="rotate(225 500 300)">
+          <polygon points="500,130 504.5,198 495.5,198" fill="#ff6a1a" />
+        </g>
+        <circle cx="500" cy="300" r="100" fill="#121418" stroke="#8f7848" stroke-opacity="0.45" stroke-width="2" />
+        <rect x="434" y="238" width="132" height="50" rx="6" fill="url(#lcdBgGrad)" stroke="#473a1e" stroke-width="2" />
+        <text id="ralSpdVal" x="486" y="276" text-anchor="middle" fill="#181209" font-size="38" font-weight="800">46</text>
+        <text x="539" y="275" text-anchor="middle" fill="#181209" font-size="12" font-weight="800">км/ч</text>
+
+        <rect x="482" y="298" width="36" height="28" rx="5" fill="url(#lcdBgGrad)" stroke="#473a1e" stroke-width="1.5" />
+        <text id="ralGearVal" x="500" y="319" text-anchor="middle" fill="#181209" font-size="19" font-weight="800">N</text>
+
+        <rect x="432" y="336" width="136" height="22" rx="4" fill="#0e1013" stroke="#2d323b" stroke-width="1.2" />
+        <text id="ralOdoVal" x="500" y="351" text-anchor="middle" fill="#f1ca7a" font-size="11" font-weight="700">ОДО 12 345,6 км</text>
+        <text x="500" y="424" text-anchor="middle" fill="#b59657" font-size="11" font-weight="700">×1000 ОБ/МИН</text>
       </g>
-      <text id="oilPVal" x="756" y="182" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">3,4</text>
-      <text x="756" y="201" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">бар</text>
 
-      <!-- Clock (ВРЕМЯ) -->
-      <text x="805" y="280" text-anchor="middle" fill="#9ca3af" font-size="11" font-weight="700" letter-spacing="1.2">ВРЕМЯ</text>
-      <polygon points="846,295 832,287 832,303" fill="#f5b82e" />
-      <text id="timeVal" x="795" y="316" text-anchor="middle" fill="#f9fafb" font-size="26" font-weight="800">10:10</text>
+      <!-- Right 3 Analog Pods -->
+      <g id="ralRightWing">
+        <rect id="ralVoltPod" x="710" y="122" width="268" height="114" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <g id="ralVoltDial"></g>
+        <text x="806" y="162" text-anchor="middle" fill="#b59657" font-size="14" font-weight="700">БОРТСЕТЬ</text>
+        <text id="ralVoltVal" x="806" y="203" text-anchor="middle" fill="#f1ca7a" font-size="31" font-weight="800">14,1 В</text>
 
-      <g id="arcVolt"></g>
-      <!-- Battery icon & value -->
-      <g stroke="#9ca3af" fill="none" stroke-width="2" transform="translate(788,396)">
-        <rect x="0" y="4" width="22" height="14" rx="2" />
-        <rect x="4" y="1" width="4" height="3" fill="#9ca3af" />
-        <rect x="14" y="1" width="4" height="3" fill="#9ca3af" />
-        <line x1="5" y1="11" x2="9" y2="11" />
-        <line x1="13" y1="11" x2="17" y2="11" />
-        <line x1="15" y1="9" x2="15" y2="13" />
+        <rect x="710" y="246" width="268" height="136" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <text id="ralRollHdr" x="844" y="266" text-anchor="middle" fill="#f1ca7a" font-size="11.5" font-weight="700">КРЕН -4°</text>
+        <circle cx="844" cy="316" r="42" fill="#0e1013" stroke="#2d323b" stroke-width="1.5" />
+        <line x1="806" y1="336" x2="882" y2="336" stroke="#8f7848" stroke-width="1.3" />
+        <line x1="814" y1="346" x2="874" y2="346" stroke="#5a4b2d" stroke-width="1" />
+        <g id="ralRollCar" transform="rotate(0 844 316)">
+          <rect x="826" y="298" width="36" height="25" rx="4" fill="none" stroke="#f1ca7a" stroke-width="2" />
+          <rect x="832" y="302" width="24" height="10" rx="2" fill="none" stroke="#f1ca7a" stroke-width="1.5" />
+          <rect x="822" y="319" width="5" height="9" rx="1.5" fill="#f1ca7a" />
+          <rect x="861" y="319" width="5" height="9" rx="1.5" fill="#f1ca7a" />
+        </g>
+        <text id="ralRollSub" x="844" y="373" text-anchor="middle" fill="#b59657" font-size="10.5" font-weight="700">РОВНО</text>
+
+        <rect id="ralFuelPod" x="710" y="392" width="268" height="114" rx="12" fill="#191c21" stroke="#2d323b" stroke-width="1.5" />
+        <g id="ralFuelDial"></g>
+        <text x="806" y="432" text-anchor="middle" fill="#b59657" font-size="14" font-weight="700">БАК</text>
+        <text id="ralFuelVal" x="806" y="473" text-anchor="middle" fill="#f1ca7a" font-size="31" font-weight="800">58 %</text>
       </g>
-      <text id="voltVal" x="756" y="410" text-anchor="middle" fill="#f9fafb" font-size="28" font-weight="800">14,1</text>
-      <text x="756" y="429" text-anchor="middle" fill="#9ca3af" font-size="12" font-weight="600">В</text>
-    </g>
 
-    <!-- BOTTOM LEFT CARD: РАЗДАТКА (L) -->
-    <g id="cardLow">
-      <rect x="236" y="494" width="106" height="88" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
-      <rect id="lowBox" x="268" y="508" width="42" height="42" rx="10" fill="none" stroke="#4b5563" stroke-width="3" />
-      <text id="lowL" x="289" y="538" text-anchor="middle" fill="#4b5563" font-size="25" font-weight="800">L</text>
-      <text id="lowTxt" x="289" y="570" text-anchor="middle" fill="#6b7280" font-size="10.5" font-weight="700" letter-spacing="0.5">РАЗДАТКА</text>
-    </g>
-
-    <!-- BOTTOM CENTER CARD: ТАНГАЖ / КРЕН -->
-    <g id="cardInc">
-      <rect x="370" y="516" width="260" height="68" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
-      <!-- Side LuAZ silhouette (Pitch) -->
-      <g id="pitchGroup" transform="rotate(0 412 550)">
-        <path d="M 386 556 L 386 544 L 402 543 L 409 532 L 434 532 L 436 556 Z" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
-        <circle cx="397" cy="558" r="5" fill="#11151d" stroke="#38bdf8" stroke-width="2" />
-        <circle cx="426" cy="558" r="5" fill="#11151d" stroke="#38bdf8" stroke-width="2" />
+      <g id="ralBottom">
+        <rect x="464" y="497" width="72" height="22" rx="5" fill="#191c21" stroke="#4b3d1c" stroke-width="1.2" />
+        <text id="ralClockVal" x="500" y="513" text-anchor="middle" fill="#f1ca7a" font-size="14" font-weight="800">12:00</text>
+        <g id="ralBrakeL" stroke="#5a2220" fill="none">
+          <circle cx="340" cy="552" r="14" stroke-width="2.5" />
+          <path d="M 321 540 A 22 22 0 0 0 321 564" stroke-width="2.5" />
+          <path d="M 359 540 A 22 22 0 0 1 359 564" stroke-width="2.5" />
+          <rect x="338.5" y="543" width="3" height="10" rx="1.5" fill="#5a2220" stroke="none" />
+          <circle cx="340" cy="558" r="1.8" fill="#5a2220" stroke="none" />
+        </g>
+        <rect id="ralLowBox" x="480" y="531" width="40" height="40" rx="9" fill="none" stroke="#434954" stroke-width="2.8" />
+        <text id="ralLowL" x="500" y="560" text-anchor="middle" fill="#434954" font-size="24" font-weight="800">L</text>
+        <g id="ralBrakeR" stroke="#5a2220" fill="none">
+          <circle cx="660" cy="552" r="14" stroke-width="2.5" />
+          <path d="M 641 540 A 22 22 0 0 0 641 564" stroke-width="2.5" />
+          <path d="M 679 540 A 22 22 0 0 1 679 564" stroke-width="2.5" />
+          <rect x="658.5" y="543" width="3" height="10" rx="1.5" fill="#5a2220" stroke="none" />
+          <circle cx="660" cy="558" r="1.8" fill="#5a2220" stroke="none" />
+        </g>
       </g>
-      <text x="470" y="538" text-anchor="middle" fill="#9ca3af" font-size="10" font-weight="700" letter-spacing="0.6">ТАНГАЖ</text>
-      <text id="pitchVal" x="470" y="564" text-anchor="middle" fill="#f9fafb" font-size="20" font-weight="800">+0°</text>
-
-      <!-- Rear LuAZ silhouette (Roll) -->
-      <g id="rollGroup" transform="rotate(0 540 550)">
-        <rect x="524" y="532" width="32" height="24" rx="4" fill="none" stroke="#38bdf8" stroke-width="2" />
-        <rect x="529" y="536" width="22" height="9" rx="2" fill="none" stroke="#38bdf8" stroke-width="1.5" />
-        <rect x="521" y="551" width="5" height="10" rx="1.5" fill="#38bdf8" />
-        <rect x="554" y="551" width="5" height="10" rx="1.5" fill="#38bdf8" />
-      </g>
-      <text x="594" y="538" text-anchor="middle" fill="#9ca3af" font-size="10" font-weight="700" letter-spacing="0.6">КРЕН</text>
-      <text id="rollVal" x="594" y="564" text-anchor="middle" fill="#f9fafb" font-size="20" font-weight="800">0°</text>
-    </g>
-
-    <!-- BOTTOM RIGHT CARD: ТОРМОЗ -->
-    <g id="cardBrake">
-      <rect x="658" y="494" width="106" height="88" rx="14" fill="#11151d" stroke="#252c38" stroke-width="1.5" />
-      <g id="brakeSym" stroke="#4b5563" fill="none">
-        <circle cx="711" cy="529" r="14" stroke-width="2.6" />
-        <path d="M 692 517 A 22 22 0 0 0 692 541" stroke-width="2.6" stroke-linecap="round" />
-        <path d="M 730 517 A 22 22 0 0 1 730 541" stroke-width="2.6" stroke-linecap="round" />
-        <rect x="709.5" y="520" width="3" height="10" rx="1.5" fill="#4b5563" stroke="none" />
-        <circle cx="711" cy="535" r="1.8" fill="#4b5563" stroke="none" />
-      </g>
-      <text id="brakeTxt" x="711" y="570" text-anchor="middle" fill="#6b7280" font-size="10.5" font-weight="700" letter-spacing="0.5">ТОРМОЗ</text>
     </g>
   </svg>
 
@@ -293,21 +559,125 @@
         return 'M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + large + ' ' + sweep + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
       }
 
-      // Top decorative LED dots above dial
-      var dots = document.getElementById('topDots');
-      for (var d = -5; d <= 5; d++) {
-        var da = (-90 + d * 8.5) * Math.PI / 180;
-        dots.appendChild(el('circle', {
-          cx: 500 + 234 * Math.cos(da),
-          cy: 295 + 234 * Math.sin(da),
-          r: 3.5,
-          fill: '#1b202a'
-        }));
-      }
+      /* ---------- Dynamic Edge-to-Edge Viewport Stretch (Nexus 7 16:10 <-> Galaxy S21 20:9) ---------- */
+      var svgEl = document.getElementById('clusterSvg');
+      function adaptViewport() {
+        var w = window.innerWidth || 1000;
+        var h = window.innerHeight || 600;
+        var aspect = w / Math.max(1, h);
+        var vbW = Math.max(940, Math.round(600 * aspect));
+        var vbX = Math.round(500 - vbW / 2);
+        svgEl.setAttribute('viewBox', vbX + ' 0 ' + vbW + ' 600');
 
-      // Center Dial RPM Arc & Ticks 0..6
-      document.getElementById('rpmTrack').setAttribute('d', arcPath(500, 295, 186, 135, 405));
-      document.getElementById('rpmRedZone').setAttribute('d', arcPath(500, 295, 186, 360, 405));
+        var extraHalf = (vbW - 1000) * 0.44;
+        var bgIds = ['classicBgRect', 'tacBgRect', 'ralBgRect'];
+        for (var i = 0; i < bgIds.length; i++) {
+          var r = document.getElementById(bgIds[i]);
+          if (r) {
+            r.setAttribute('x', vbX - 20);
+            r.setAttribute('width', vbW + 40);
+          }
+        }
+
+        // Shift outer wing elements outward smoothly on wide 20:9 screens without distorting circles!
+        var leftShift = (-extraHalf).toFixed(1);
+        var rightShift = extraHalf.toFixed(1);
+        var leftIds = ['leftWing', 'cardRear', 'cardLow', 'tacLeftTop', 'tacLeftWing', 'tacLeftBottom', 'ralLeftTop', 'ralLeftWing'];
+        var rightIds = ['rightWing', 'cardLock', 'cardBrake', 'tacRightTop', 'tacRightWing', 'tacRightBottom', 'ralRightTop', 'ralRightWing'];
+        for (var j = 0; j < leftIds.length; j++) {
+          var le = document.getElementById(leftIds[j]);
+          if (le) le.setAttribute('transform', 'translate(' + leftShift + ',0)');
+        }
+        for (var k = 0; k < rightIds.length; k++) {
+          var re = document.getElementById(rightIds[k]);
+          if (re) re.setAttribute('transform', 'translate(' + rightShift + ',0)');
+        }
+      }
+      window.addEventListener('resize', adaptViewport);
+      adaptViewport();
+
+      /* ---------- Tap-to-Reveal Auto-Hiding Controls + Double/Triple-Tap Shortcuts ---------- */
+      var hudEl = document.getElementById('hudOverlay');
+      var hudTimer = null;
+      var tapCount = 0;
+      var tapTimer = null;
+      function showHudTemporarily() {
+        if (hudTimer) clearTimeout(hudTimer);
+        hudEl.className = 'visible';
+        hudTimer = setTimeout(function () {
+          hudEl.className = '';
+        }, 4000);
+      }
+      document.addEventListener('click', function (ev) {
+        tapCount++;
+        if (tapTimer) {
+          clearTimeout(tapTimer);
+          tapTimer = null;
+        }
+        if (tapCount >= 3) {
+          tapCount = 0;
+          if (hudTimer) clearTimeout(hudTimer);
+          hudEl.className = '';
+          if (window.LuazBridge && window.LuazBridge.onTripleTap) {
+            window.LuazBridge.onTripleTap();
+          }
+          return;
+        }
+        if (tapCount === 1) {
+          tapTimer = setTimeout(function () {
+            tapCount = 0;
+            tapTimer = null;
+            if (hudEl.className === 'visible') {
+              if (hudTimer) clearTimeout(hudTimer);
+              hudEl.className = '';
+            } else {
+              showHudTemporarily();
+            }
+          }, 280);
+        } else if (tapCount === 2) {
+          tapTimer = setTimeout(function () {
+            tapCount = 0;
+            tapTimer = null;
+            if (hudTimer) clearTimeout(hudTimer);
+            hudEl.className = '';
+            if (window.LuazBridge && window.LuazBridge.onDoubleTap) {
+              window.LuazBridge.onDoubleTap();
+            } else {
+              openAppMenu(ev);
+            }
+          }, 280);
+        }
+      });
+
+      window.openAppMenu = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (window.LuazBridge && window.LuazBridge.openMenu) {
+          window.LuazBridge.openMenu();
+          return;
+        }
+        if (window.LuazBridge && window.LuazBridge.returnToApp) {
+          window.LuazBridge.returnToApp();
+          return;
+        }
+        var x = new XMLHttpRequest();
+        x.open('GET', '/api/native', true);
+        x.send();
+      };
+
+      window.toggleBars = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (window.LuazBridge && window.LuazBridge.toggleBars) {
+          window.LuazBridge.toggleBars();
+          return;
+        }
+        var x = new XMLHttpRequest();
+        x.open('GET', '/api/toggle_bars', true);
+        x.send();
+      };
+
+      /* ---------- Build Theme 0 (Classic) ---------- */
+      document.getElementById('rpmTrack').setAttribute('d', arcPath(500, 292, 165, 135, 405));
+      document.getElementById('rpmRedZone').setAttribute('d', arcPath(500, 292, 165, 360, 405));
       var rpmActiveEl = document.getElementById('rpmActive');
       var needleEl = document.getElementById('rpmNeedleGroup');
 
@@ -317,48 +687,51 @@
         var rad = ang * Math.PI / 180;
         var isMaj = (i % 4 === 0);
         var isRed = (i >= 20);
-        var rOut = 175;
-        var rIn = isMaj ? 156 : (i % 2 === 0 ? 163 : 168);
+        var rOut = 156;
+        var rIn = isMaj ? 139 : (i % 2 === 0 ? 145 : 150);
         tg.appendChild(el('line', {
-          x1: 500 + rIn * Math.cos(rad), y1: 295 + rIn * Math.sin(rad),
-          x2: 500 + rOut * Math.cos(rad), y2: 295 + rOut * Math.sin(rad),
+          x1: 500 + rIn * Math.cos(rad), y1: 292 + rIn * Math.sin(rad),
+          x2: 500 + rOut * Math.cos(rad), y2: 292 + rOut * Math.sin(rad),
           stroke: isRed ? '#ef4444' : (isMaj ? '#f9fafb' : '#5a6270'),
           'stroke-width': isMaj ? '2.8' : '1.4',
           'stroke-linecap': 'round'
         }));
         if (isMaj) {
-          var rl = 136;
+          var rl = 122;
           tg.appendChild(el('text', {
             x: 500 + rl * Math.cos(rad),
-            y: 295 + rl * Math.sin(rad) + 7,
+            y: 292 + rl * Math.sin(rad) + 7,
             'text-anchor': 'middle',
             fill: isRed ? '#ef4444' : '#f3f4f6',
-            'font-size': '21',
+            'font-size': '20',
             'font-weight': '700'
           }, String(i / 4)));
         }
       }
 
-      // Concentric Outer Wing Arcs around center (500, 295) at R=352
       function buildConcentricWing(groupId, startDeg, endDeg, labels, redStart, redEnd) {
         var g = document.getElementById(groupId);
         var cx = 500, cy = 295, r = 352;
         var sweep = endDeg - startDeg;
-        g.appendChild(el('path', {
+        var track = el('path', {
           d: arcPath(cx, cy, r, startDeg, endDeg),
           fill: 'none', stroke: '#1e2430', 'stroke-width': '11', 'stroke-linecap': 'butt'
-        }));
+        });
+        g.appendChild(track);
+        var redZoneS = null, redZoneE = null;
         if (redStart) {
-          g.appendChild(el('path', {
+          redZoneS = el('path', {
             d: arcPath(cx, cy, r, startDeg, startDeg + sweep * 0.2),
             fill: 'none', stroke: '#7f1d1d', 'stroke-width': '11'
-          }));
+          });
+          g.appendChild(redZoneS);
         }
         if (redEnd) {
-          g.appendChild(el('path', {
+          redZoneE = el('path', {
             d: arcPath(cx, cy, r, startDeg + sweep * 0.8, endDeg),
             fill: 'none', stroke: '#7f1d1d', 'stroke-width': '11'
-          }));
+          });
+          g.appendChild(redZoneE);
         }
         var active = el('path', {
           d: arcPath(cx, cy, r, startDeg, startDeg),
@@ -396,17 +769,395 @@
           }, labels[j]));
         }
 
-        return function (frac, warn) {
+        return function (frac, warn, blinkOn) {
           var c = Math.max(0.01, Math.min(1, frac));
+          var wCol = blinkOn ? '#ef4444' : '#751d1d';
+          track.setAttribute('stroke', warn ? (blinkOn ? '#5a1616' : '#241114') : '#1e2430');
+          if (redZoneS) redZoneS.setAttribute('stroke', warn ? wCol : '#7f1d1d');
+          if (redZoneE) redZoneE.setAttribute('stroke', warn ? wCol : '#7f1d1d');
           active.setAttribute('d', arcPath(cx, cy, r, startDeg, startDeg + sweep * c));
-          active.setAttribute('stroke', warn ? '#ef4444' : '#f5b82e');
+          active.setAttribute('stroke', warn ? wCol : '#f5b82e');
         };
       }
 
       var setOilTArc = buildConcentricWing('arcOilT', 188, 224, ['60', '90', '120'], false, true);
       var setFuelArc = buildConcentricWing('arcFuel', 136, 172, ['E', '1/2', '1/1'], true, false);
-      var setOilPArc = buildConcentricWing('arcOilP', 352, 316, ['0', '2', '4', '6'], false, true);
-      var setVoltArc = buildConcentricWing('arcVolt', 44, 8, ['10', '12', '14', '16'], false, true);
+      var setOilPArc = buildConcentricWing('arcOilP', 352, 316, ['0', '2', '4', '6'], true, false);
+      var setVoltArc = buildConcentricWing('arcVolt', 44, 8, ['10', '12', '14', '16'], true, true);
+
+      /* ---------- Build Theme 1 (Offroad Tactic) ---------- */
+      document.getElementById('tacOuterAmberGlow').setAttribute('d', arcPath(500, 300, 196, 135, 315));
+      document.getElementById('tacOuterCrimsonGlow').setAttribute('d', arcPath(500, 300, 196, 315, 405));
+      document.getElementById('tacOuterAmber').setAttribute('d', arcPath(500, 300, 196, 135, 315));
+      document.getElementById('tacOuterCrimson').setAttribute('d', arcPath(500, 300, 196, 315, 405));
+      var tacTg = document.getElementById('tacRpmTicks');
+      for (var ti = 0; ti <= 30; ti++) {
+        var tang = 135 + (ti / 30) * 270;
+        var trad = tang * Math.PI / 180;
+        var tMaj = (ti % 5 === 0);
+        var tRed = (ti >= 22);
+        var trOut = 178;
+        var trIn = tMaj ? 158 : 168;
+        tacTg.appendChild(el('line', {
+          x1: 500 + trIn * Math.cos(trad), y1: 300 + trIn * Math.sin(trad),
+          x2: 500 + trOut * Math.cos(trad), y2: 300 + trOut * Math.sin(trad),
+          stroke: tRed ? '#ef3b2d' : '#f6c258',
+          'stroke-width': tMaj ? '2.6' : '1.4',
+          'stroke-linecap': 'round'
+        }));
+        if (tMaj) {
+          var trl = 136;
+          tacTg.appendChild(el('text', {
+            x: 500 + trl * Math.cos(trad),
+            y: 300 + trl * Math.sin(trad) + 7,
+            'text-anchor': 'middle',
+            fill: tRed ? '#ef3b2d' : '#f6c258',
+            'font-size': '21',
+            'font-weight': '800'
+          }, String(ti / 5)));
+        }
+      }
+
+      /* ---------- Build Theme 2 (Retro Rally) ---------- */
+      var ralTg = document.getElementById('ralRpmTicks');
+      for (var ri = 0; ri <= 30; ri++) {
+        var rang = 135 + (ri / 30) * 270;
+        var rrad = rang * Math.PI / 180;
+        var rMaj = (ri % 5 === 0);
+        var rRed = (ri >= 22);
+        var rrOut = 170;
+        var rrIn = rMaj ? 148 : 159;
+        ralTg.appendChild(el('line', {
+          x1: 500 + rrIn * Math.cos(rrad), y1: 300 + rrIn * Math.sin(rrad),
+          x2: 500 + rrOut * Math.cos(rrad), y2: 300 + rrOut * Math.sin(rrad),
+          stroke: rRed ? '#ef3b2d' : '#f1ca7a',
+          'stroke-width': rMaj ? '2.8' : '1.3'
+        }));
+        if (rMaj) {
+          var rrl = 130;
+          ralTg.appendChild(el('text', {
+            x: 500 + rrl * Math.cos(rrad),
+            y: 300 + rrl * Math.sin(rrad) + 7,
+            'text-anchor': 'middle',
+            fill: rRed ? '#ef3b2d' : '#f1ca7a',
+            'font-size': '21',
+            'font-weight': '800'
+          }, String(ri / 5)));
+        }
+      }
+
+      function buildRectColumnGauge(groupId, podY, isLeft, labels, redStart, redEnd) {
+        var g = document.getElementById(groupId);
+        var barW = 24;
+        var barX = isLeft ? 38 : 938;
+        var barTop = podY + 14;
+        var barH = 86;
+        var barBot = barTop + barH;
+
+        var track = el('rect', {
+          x: barX, y: barTop, width: barW, height: barH, rx: 3,
+          fill: '#0e1013', stroke: 'none'
+        });
+        g.appendChild(track);
+
+        var zoneH = Math.round(barH * 0.22);
+        var rzS = null, rzE = null;
+        if (redStart) {
+          rzS = el('rect', {
+            x: barX, y: barBot - zoneH, width: barW, height: zoneH,
+            fill: '#ef3b2d', 'fill-opacity': '0.34'
+          });
+          g.appendChild(rzS);
+        }
+        if (redEnd) {
+          rzE = el('rect', {
+            x: barX, y: barTop, width: barW, height: zoneH,
+            fill: '#ef3b2d', 'fill-opacity': '0.34'
+          });
+          g.appendChild(rzE);
+        }
+
+        var fillBar = el('rect', {
+          x: barX + 1.5, y: barBot, width: barW - 3, height: 0,
+          fill: '#f1ca7a'
+        });
+        g.appendChild(fillBar);
+
+        for (var si = 1; si < 8; si++) {
+          var sy = barBot - barH * (si / 8);
+          g.appendChild(el('line', {
+            x1: barX, y1: sy.toFixed(1),
+            x2: barX + barW, y2: sy.toFixed(1),
+            stroke: '#191c21', 'stroke-width': '1.6'
+          }));
+        }
+
+        var rim = el('rect', {
+          x: barX, y: barTop, width: barW, height: barH, rx: 3,
+          fill: 'none', stroke: '#b59657', 'stroke-opacity': '0.68', 'stroke-width': '1.5'
+        });
+        g.appendChild(rim);
+
+        var cnt = Math.max(1, labels.length - 1);
+        for (var li = 0; li < labels.length; li++) {
+          var f = li / cnt;
+          var ty = barBot - barH * f;
+          var isRedL = (redStart && li === 0) || (redEnd && li === cnt);
+          var tx1 = isLeft ? (barX + barW) : barX;
+          var tx2 = isLeft ? (barX + barW + 6) : (barX - 6);
+          g.appendChild(el('line', {
+            x1: tx1, y1: ty.toFixed(1), x2: tx2, y2: ty.toFixed(1),
+            stroke: isRedL ? '#ef3b2d' : '#b59657', 'stroke-width': '1.5'
+          }));
+          g.appendChild(el('text', {
+            x: isLeft ? (tx2 + 4) : (tx2 - 4),
+            y: (ty + 3.5).toFixed(1),
+            'text-anchor': isLeft ? 'start' : 'end',
+            fill: isRedL ? '#ef3b2d' : '#f1ca7a',
+            'font-size': '10.5', 'font-weight': '800'
+          }, labels[li]));
+        }
+
+        return function (frac, warn, blinkOn) {
+          var c = Math.max(0, Math.min(1, frac));
+          var wCol = blinkOn ? '#ef3b2d' : '#7d2020';
+          track.setAttribute('fill', warn ? (blinkOn ? '#561515' : '#241114') : '#0e1013');
+          var fh = barH * c;
+          fillBar.setAttribute('y', (barBot - fh).toFixed(1));
+          fillBar.setAttribute('height', fh.toFixed(1));
+          var inRed = (redStart && c <= 0.22) || (redEnd && c >= 0.78);
+          fillBar.setAttribute('fill', warn ? wCol : (inRed ? '#ef3b2d' : '#f1ca7a'));
+          if (rzS) rzS.setAttribute('fill-opacity', warn ? '0.72' : '0.34');
+          if (rzE) rzE.setAttribute('fill-opacity', warn ? '0.72' : '0.34');
+          rim.setAttribute('stroke', warn ? wCol : '#b59657');
+        };
+      }
+
+      var setRalOilP = buildRectColumnGauge('ralOilPDial', 122, true, ['0', '2', '4', '6', '8'], true, false);
+      var setRalOilT = buildRectColumnGauge('ralOilTDial', 392, true, ['40', '60', '100', '140'], false, true);
+      var setRalVolt = buildRectColumnGauge('ralVoltDial', 122, false, ['10', '12', '14', '16'], true, true);
+      var setRalFuel = buildRectColumnGauge('ralFuelDial', 392, false, ['0', '1/2', '1/1'], true, false);
+
+      function drawSideCarSvg(groupId, styleId, cx, cy, scale, strokeCol, bgCol) {
+        var g = document.getElementById(groupId);
+        if (!g) return;
+        while (g.firstChild) g.removeChild(g.firstChild);
+        var sw = (styleId === 5 ? 1.3 : (styleId === 8 ? 3.1 : 2.1)) * scale;
+        var filled = (styleId === 2 || styleId === 7 || styleId === 8);
+        var openTop = (styleId === 4);
+        var wr = (styleId === 3 ? 6.4 : 5.4) * scale;
+        function pt(dx, dy) { return (cx + dx * scale).toFixed(1) + ',' + (cy + dy * scale).toFixed(1); }
+        if (styleId === 9) {
+          g.appendChild(el('line', { x1: cx - 32 * scale, y1: cy + 16 * scale, x2: cx + 32 * scale, y2: cy + 16 * scale, stroke: strokeCol, 'stroke-opacity': '0.65', 'stroke-width': 1.5 * scale }));
+          g.appendChild(el('circle', { cx: cx - 4 * scale, cy: cy + 13.5 * scale, r: 2 * scale, fill: strokeCol }));
+          g.appendChild(el('circle', { cx: cx + 5 * scale, cy: cy + 14 * scale, r: 1.5 * scale, fill: strokeCol }));
+        }
+        var pathStr = 'M ' + pt(-26, 7) + ' L ' + pt(-26, -7) + ' L ' + pt(-10, -8) + ' ';
+        if (!openTop) {
+          pathStr += 'L ' + pt(-3, -21) + ' L ' + pt(24, -21) + ' L ' + pt(26, 7) + ' Z';
+        } else {
+          pathStr += 'L ' + pt(-3, -20) + ' L ' + pt(-1, -8) + ' L ' + pt(25, -8) + ' L ' + pt(26, 7) + ' Z';
+        }
+        g.appendChild(el('path', {
+          d: pathStr,
+          fill: filled ? strokeCol : 'none',
+          stroke: strokeCol, 'stroke-width': sw.toFixed(1), 'stroke-linejoin': 'round'
+        }));
+        if (!openTop) {
+          if (styleId === 7) {
+            g.appendChild(el('rect', { x: cx - 2 * scale, y: cy - 18.5 * scale, width: 22 * scale, height: 10 * scale, rx: 1.5, fill: bgCol }));
+          } else if (styleId === 1 || styleId === 10) {
+            g.appendChild(el('line', { x1: cx - 2 * scale, y1: cy - 8 * scale, x2: cx + 24 * scale, y2: cy - 8 * scale, stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+            g.appendChild(el('line', { x1: cx + 10 * scale, y1: cy - 21 * scale, x2: cx + 10 * scale, y2: cy - 8 * scale, stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+          }
+        } else {
+          g.appendChild(el('line', { x1: cx + 9 * scale, y1: cy - 8 * scale, x2: cx + 9 * scale, y2: cy - 19 * scale, stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+          g.appendChild(el('line', { x1: cx + 9 * scale, y1: cy - 19 * scale, x2: cx + 22 * scale, y2: cy - 8 * scale, stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+        }
+        if (styleId === 6 || styleId === 10) {
+          g.appendChild(el('line', { x1: cx - 30 * scale, y1: cy - 6 * scale, x2: cx - 26 * scale, y2: cy - 6 * scale, stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+          g.appendChild(el('line', { x1: cx - 30 * scale, y1: cy - 6 * scale, x2: cx - 30 * scale, y2: cy + 6 * scale, stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+          if (!openTop) {
+            g.appendChild(el('rect', { x: cx - 1 * scale, y: cy - 25 * scale, width: 23 * scale, height: 3.5 * scale, fill: 'none', stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+          }
+        }
+        var wx = [cx - 15 * scale, cx + 15 * scale];
+        for (var wi = 0; wi < 2; wi++) {
+          g.appendChild(el('circle', { cx: wx[wi], cy: cy + 9 * scale, r: wr, fill: filled && styleId !== 7 ? strokeCol : bgCol, stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+          g.appendChild(el('circle', { cx: wx[wi], cy: cy + 9 * scale, r: wr * 0.35, fill: filled && styleId !== 7 ? bgCol : strokeCol }));
+        }
+      }
+
+      function drawFrontCarSvg(groupId, styleId, cx, cy, scale, strokeCol, bgCol) {
+        var g = document.getElementById(groupId);
+        if (!g) return;
+        while (g.firstChild) g.removeChild(g.firstChild);
+        var sw = (styleId === 5 ? 1.3 : (styleId === 8 ? 3.1 : 2.1)) * scale;
+        var filled = (styleId === 2 || styleId === 7 || styleId === 8);
+        var openTop = (styleId === 4);
+        if (styleId === 9) {
+          g.appendChild(el('line', { x1: cx - 28 * scale, y1: cy + 16 * scale, x2: cx + 28 * scale, y2: cy + 16 * scale, stroke: strokeCol, 'stroke-opacity': '0.65', 'stroke-width': 1.5 * scale }));
+          g.appendChild(el('circle', { cx: cx - 5 * scale, cy: cy + 13.5 * scale, r: 2 * scale, fill: strokeCol }));
+          g.appendChild(el('circle', { cx: cx + 6 * scale, cy: cy + 14 * scale, r: 1.5 * scale, fill: strokeCol }));
+        }
+        if (!openTop) {
+          g.appendChild(el('rect', { x: cx - 18 * scale, y: cy - 20 * scale, width: 36 * scale, height: 16 * scale, rx: 3, fill: filled ? strokeCol : 'none', stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+          if (styleId === 7) {
+            g.appendChild(el('rect', { x: cx - 14 * scale, y: cy - 17 * scale, width: 28 * scale, height: 10 * scale, rx: 2, fill: bgCol }));
+          } else if (!filled) {
+            g.appendChild(el('rect', { x: cx - 14 * scale, y: cy - 17 * scale, width: 28 * scale, height: 10 * scale, rx: 2, fill: 'none', stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+            if (styleId === 1 || styleId === 10) {
+              g.appendChild(el('line', { x1: cx, y1: cy - 17 * scale, x2: cx, y2: cy - 7 * scale, stroke: strokeCol, 'stroke-width': (sw * 0.65).toFixed(1) }));
+            }
+          }
+        } else {
+          g.appendChild(el('path', {
+            d: 'M ' + (cx - 16 * scale) + ' ' + (cy - 4 * scale) + ' A ' + (16 * scale) + ' ' + (15 * scale) + ' 0 0 1 ' + (cx + 16 * scale) + ' ' + (cy - 4 * scale),
+            fill: 'none', stroke: strokeCol, 'stroke-width': sw.toFixed(1)
+          }));
+          g.appendChild(el('line', { x1: cx, y1: cy - 19 * scale, x2: cx, y2: cy - 4 * scale, stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+        }
+        if (!openTop && (styleId === 6 || styleId === 10)) {
+          g.appendChild(el('rect', { x: cx - 15 * scale, y: cy - 25 * scale, width: 30 * scale, height: 4 * scale, fill: 'none', stroke: strokeCol, 'stroke-width': (sw * 0.7).toFixed(1) }));
+        }
+        g.appendChild(el('rect', { x: cx - 22 * scale, y: cy - 5 * scale, width: 44 * scale, height: 16 * scale, rx: 3.5, fill: filled ? strokeCol : 'none', stroke: strokeCol, 'stroke-width': sw.toFixed(1) }));
+        var fCol = filled ? bgCol : strokeCol;
+        g.appendChild(el('circle', { cx: cx - 15 * scale, cy: cy + 2.5 * scale, r: 3.4 * scale, fill: filled ? fCol : 'none', stroke: fCol, 'stroke-width': (sw * 0.85).toFixed(1) }));
+        g.appendChild(el('circle', { cx: cx + 15 * scale, cy: cy + 2.5 * scale, r: 3.4 * scale, fill: filled ? fCol : 'none', stroke: fCol, 'stroke-width': (sw * 0.85).toFixed(1) }));
+        g.appendChild(el('rect', { x: cx - 7 * scale, y: cy - 0.5 * scale, width: 14 * scale, height: 6 * scale, rx: 1.5, fill: filled ? fCol : 'none', stroke: fCol, 'stroke-width': (sw * 0.65).toFixed(1) }));
+        if (styleId === 6 || styleId === 10) {
+          g.appendChild(el('rect', { x: cx - 11 * scale, y: cy + 4 * scale, width: 22 * scale, height: 9 * scale, rx: 2, fill: 'none', stroke: strokeCol, 'stroke-width': (sw * 0.8).toFixed(1) }));
+        }
+        var wh = (styleId === 3 ? 16 : 13) * scale;
+        g.appendChild(el('rect', { x: cx - 25 * scale, y: cy + 4 * scale, width: 8 * scale, height: wh, rx: 2, fill: strokeCol }));
+        g.appendChild(el('rect', { x: cx + 17 * scale, y: cy + 4 * scale, width: 8 * scale, height: wh, rx: 2, fill: strokeCol }));
+        g.appendChild(el('line', { x1: cx - 17 * scale, y1: cy + 12 * scale, x2: cx + 17 * scale, y2: cy + 12 * scale, stroke: strokeCol, 'stroke-width': (sw * 0.85).toFixed(1) }));
+        g.appendChild(el('circle', { cx: cx, cy: cy + 12 * scale, r: 3.5 * scale, fill: strokeCol }));
+      }
+
+      function drawKnobTireSvg(g, left, top, w, h, color) {
+        var cols = 3, rows = 4, gapX = w * 0.11, gapY = h * 0.09;
+        var lugW = (w - gapX * (cols - 1)) / cols;
+        var lugH = (h - gapY * (rows - 1)) / rows;
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var isCorner = (r === 0 || r === rows - 1) && (c === 0 || c === cols - 1);
+            var x = left + c * (lugW + gapX);
+            var y = top + r * (lugH + gapY);
+            var wA = isCorner ? lugW * 0.88 : lugW;
+            var hA = isCorner ? lugH * 0.85 : lugH;
+            var xA = (isCorner && c === 0) ? x + lugW * 0.12 : x;
+            var yA = (isCorner && r === 0) ? y + lugH * 0.15 : y;
+            g.appendChild(el('rect', { x: xA.toFixed(1), y: yA.toFixed(1), width: wA.toFixed(1), height: hA.toFixed(1), rx: '0.8', fill: color }));
+          }
+        }
+      }
+
+      function drawAxleEmblemSvg(groupId, isLock, color, bgCol, sz) {
+        var g = document.getElementById(groupId);
+        if (!g) return;
+        while (g.firstChild) g.removeChild(g.firstChild);
+        var cx = sz * 0.50, frontY = sz * 0.205, rearY = sz * 0.79;
+        var tW = sz * 0.22, tH = sz * 0.34;
+        var aL = sz * 0.265, aR = sz * 0.735;
+        drawKnobTireSvg(g, sz * 0.03, sz * 0.035, tW, tH, color);
+        drawKnobTireSvg(g, sz * 0.75, sz * 0.035, tW, tH, color);
+        drawKnobTireSvg(g, sz * 0.03, sz * 0.625, tW, tH, color);
+        drawKnobTireSvg(g, sz * 0.75, sz * 0.625, tW, tH, color);
+        var outSw = (sz * 0.095).toFixed(1), inSw = (sz * 0.038).toFixed(1);
+        g.appendChild(el('line', { x1: aL, y1: frontY, x2: aR, y2: frontY, stroke: color, 'stroke-width': outSw }));
+        g.appendChild(el('line', { x1: aL, y1: frontY, x2: aR, y2: frontY, stroke: bgCol, 'stroke-width': inSw }));
+        var fR = sz * 0.115;
+        g.appendChild(el('circle', { cx: cx, cy: frontY + sz * 0.025, r: fR, fill: color }));
+        g.appendChild(el('circle', { cx: cx, cy: frontY + sz * 0.025, r: fR * 0.56, fill: bgCol }));
+        g.appendChild(el('line', { x1: cx, y1: frontY + fR * 0.75, x2: cx, y2: rearY, stroke: color, 'stroke-width': outSw }));
+        g.appendChild(el('line', { x1: cx, y1: frontY + fR * 0.65, x2: cx, y2: rearY, stroke: bgCol, 'stroke-width': inSw }));
+        g.appendChild(el('line', { x1: aL, y1: rearY, x2: aR, y2: rearY, stroke: color, 'stroke-width': outSw }));
+        g.appendChild(el('line', { x1: aL, y1: rearY, x2: aR, y2: rearY, stroke: bgCol, 'stroke-width': inSw }));
+        var rR = sz * 0.185;
+        g.appendChild(el('circle', { cx: cx, cy: rearY, r: rR, fill: bgCol, stroke: color, 'stroke-width': (sz * 0.056).toFixed(1) }));
+        if (isLock) {
+          var sW = rR * 0.56, sR = sW / 2;
+          g.appendChild(el('path', {
+            d: 'M ' + (cx - sR).toFixed(1) + ' ' + (rearY - rR * 0.12).toFixed(1) +
+               ' A ' + sR.toFixed(1) + ' ' + sR.toFixed(1) + ' 0 0 1 ' + (cx + sR).toFixed(1) + ' ' + (rearY - rR * 0.12).toFixed(1),
+            fill: 'none', stroke: color, 'stroke-width': (sz * 0.036).toFixed(1), 'stroke-linecap': 'round'
+          }));
+          g.appendChild(el('rect', {
+            x: (cx - rR * 0.43).toFixed(1), y: (rearY - rR * 0.14).toFixed(1),
+            width: (rR * 0.86).toFixed(1), height: (rR * 0.64).toFixed(1),
+            rx: (rR * 0.15).toFixed(1), fill: color
+          }));
+          g.appendChild(el('circle', { cx: cx, cy: (rearY + rR * 0.11).toFixed(1), r: (rR * 0.105).toFixed(1), fill: bgCol }));
+          g.appendChild(el('line', {
+            x1: cx, y1: (rearY + rR * 0.14).toFixed(1),
+            x2: cx, y2: (rearY + rR * 0.36).toFixed(1),
+            stroke: bgCol, 'stroke-width': (sz * 0.028).toFixed(1), 'stroke-linecap': 'round'
+          }));
+        } else {
+          g.appendChild(el('circle', { cx: cx, cy: rearY, r: (rR * 0.52).toFixed(1), fill: color }));
+        }
+      }
+
+      drawAxleEmblemSvg('rearIcon', false, '#f5b82e', '#1b1810', 54);
+      drawAxleEmblemSvg('lockIcon', true, '#f5b82e', '#1b1810', 54);
+      drawAxleEmblemSvg('tacRearIcon', false, '#f6c258', '#07080a', 42);
+      drawAxleEmblemSvg('tacLockIcon', true, '#f6c258', '#07080a', 42);
+      drawAxleEmblemSvg('ralRearIcon', false, '#f1ca7a', '#191c21', 40);
+      drawAxleEmblemSvg('ralLockIcon', true, '#ef3b2d', '#191c21', 40);
+
+      var lastIncStyle = -1;
+      function syncCarIcons(styleId) {
+        if (styleId === lastIncStyle) return;
+        lastIncStyle = styleId;
+        drawSideCarSvg('pitchGroup', styleId, 342, 536, 1.52, '#38bdf8', '#11151d');
+        drawFrontCarSvg('rollGroup', styleId, 556, 536, 1.45, '#38bdf8', '#11151d');
+        drawSideCarSvg('tacFrontCarGroup', styleId, 155, 298, 1.32, '#f6c258', '#0a0c10');
+        drawFrontCarSvg('tacRearCarGroup', styleId, 845, 298, 1.24, '#f6c258', '#0a0c10');
+        drawSideCarSvg('ralPitchCar', styleId, 156, 314, 0.92, '#f1ca7a', '#0e1013');
+        drawFrontCarSvg('ralRollCar', styleId, 844, 314, 0.88, '#f1ca7a', '#0e1013');
+      }
+
+      function renderCompassTape(groupId, hdg, accentColor) {
+        var g = document.getElementById(groupId);
+        while (g.firstChild) g.removeChild(g.firstChild);
+        var cx = 500, pxPerDeg = 330 / 150;
+        var base = Math.round(hdg / 5) * 5 - 80;
+        for (var s = base; s <= base + 160; s += 5) {
+          var d = s - hdg;
+          while (d > 180) d -= 360;
+          while (d < -180) d += 360;
+          var x = cx + d * pxPerDeg;
+          if (x < 330 || x > 670) continue;
+          var d360 = ((s % 360) + 360) % 360;
+          var isMaj = (d360 % 30 === 0);
+          var isMid = (d360 % 15 === 0);
+          var th = isMaj ? 11 : (isMid ? 7 : 4);
+          g.appendChild(el('line', {
+            x1: x.toFixed(1), y1: 73 - th,
+            x2: x.toFixed(1), y2: 73,
+            stroke: accentColor, opacity: isMaj ? '0.9' : '0.45',
+            'stroke-width': isMaj ? '1.6' : '1'
+          }));
+          if (isMaj) {
+            var lbl = String(d360);
+            if (d360 === 0) lbl = 'С';
+            else if (d360 === 45) lbl = 'СВ';
+            else if (d360 === 90) lbl = 'В';
+            else if (d360 === 135) lbl = 'ЮВ';
+            else if (d360 === 180) lbl = 'Ю';
+            else if (d360 === 225) lbl = 'ЮЗ';
+            else if (d360 === 270) lbl = 'З';
+            else if (d360 === 315) lbl = 'СЗ';
+            g.appendChild(el('text', {
+              x: x.toFixed(1), y: 55,
+              'text-anchor': 'middle',
+              fill: d360 === 0 ? '#ef3b2d' : accentColor,
+              'font-size': '10', 'font-weight': '700'
+            }, lbl));
+          }
+        }
+      }
 
       var dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
       function dirRu(d) {
@@ -421,120 +1172,233 @@
         return 'ОДО ' + s + ',' + dec + ' км';
       }
       function pad2(n) { return n < 10 ? '0' + n : String(n); }
+      function fmtDeg(v) { return (v > 0 ? '+' + v : String(v)) + '°'; }
 
       var blink = true;
       setInterval(function () { blink = !blink; }, 420);
 
-      window.returnToApp = function () {
-        if (window.LuazBridge && window.LuazBridge.returnToApp) {
-          window.LuazBridge.returnToApp();
-          return;
-        }
-        var x = new XMLHttpRequest();
-        x.open('GET', '/api/native', true);
-        x.send();
-      };
-
-      window.toggleBars = function () {
-        if (window.LuazBridge && window.LuazBridge.toggleBars) {
-          window.LuazBridge.toggleBars();
-          return;
-        }
-        var x = new XMLHttpRequest();
-        x.open('GET', '/api/toggle_bars', true);
-        x.send();
-      };
+      var ecoMode = false;
+      var nightOverlayEl = document.getElementById('nightOverlay');
+      var spdLimBadgeEl = document.getElementById('spdLimBadge');
 
       function updateUi(t) {
-        document.getElementById('srcBadge').textContent = 'WEB • ' + (t.src || 'ESP32');
-        document.getElementById('spdVal').textContent = (t.spd !== undefined ? t.spd : 0);
-        var g = t.gear || 'N';
-        var gearEl = document.getElementById('gearVal');
-        gearEl.textContent = g;
-        gearEl.setAttribute('fill', g === 'R' ? '#ef4444' : '#f9fafb');
-        document.getElementById('odoVal').textContent = fmtOdo(t.odo);
+        var theme = Number(t.theme || 0);
+        document.getElementById('themeClassic').style.display = (theme === 0) ? 'inline' : 'none';
+        document.getElementById('themeTactic').style.display = (theme === 1) ? 'inline' : 'none';
+        document.getElementById('themeRally').style.display = (theme === 2) ? 'inline' : 'none';
 
+        syncCarIcons(Math.max(1, Math.min(10, Number(t.incStyle || 1))));
+
+        var redline = Number(t.redline || 5000);
+        var tempWarn = Number(t.tempWarn !== undefined ? t.tempWarn : 110);
+        var oilMin = Number(t.oilMin !== undefined ? t.oilMin : 1.0);
+        var fuelWarn = Number(t.fuelWarn !== undefined ? t.fuelWarn : 15);
+        var voltMin = Number(t.voltMin !== undefined ? t.voltMin : 11.5);
+        var voltMax = Number(t.voltMax !== undefined ? t.voltMax : 15.2);
+        var spdLim = Number(t.spdLim || 0);
+        var isConn = (t.conn !== undefined) ? !!t.conn : (t.src !== 'ОФЛАЙН');
+        var isNight = !!t.night;
+        ecoMode = !!t.eco;
+        if (nightOverlayEl) nightOverlayEl.style.display = isNight ? 'block' : 'none';
+
+        var spd = Number(t.spd !== undefined ? t.spd : 0);
+        if (spdLimBadgeEl) {
+          if (spdLim > 0 && spd > spdLim) {
+            spdLimBadgeEl.textContent = 'ПРЕВЫШЕНИЕ > ' + spdLim + ' км/ч';
+            spdLimBadgeEl.style.display = 'block';
+          } else {
+            spdLimBadgeEl.style.display = 'none';
+          }
+        }
+        var lowOn = !!t.low || String(t.gear || '').toUpperCase() === 'L';
+        var g = lowOn ? 'L' : (t.gear || 'N');
+        var odoStr = fmtOdo(t.odo);
         var rpm = Number(t.rpm || 0);
         var rpmFrac = Math.max(0, Math.min(1, rpm / 6000));
         var rpmDeg = 135 + rpmFrac * 270;
-        rpmActiveEl.setAttribute('d', rpmFrac > 0.005 ? arcPath(500, 295, 186, 135, rpmDeg) : 'M 0 0');
-        rpmActiveEl.setAttribute('stroke', rpm >= 5000 ? '#ef4444' : '#f5b82e');
-        needleEl.setAttribute('transform', 'rotate(' + (rpmDeg + 90).toFixed(1) + ' 500 295)');
-
-        var oilT = (t.oilT !== undefined ? t.oilT : 20);
-        var oilTWarn = oilT > 110;
-        setOilTArc((oilT - 60) / 60, oilTWarn);
-        var otEl = document.getElementById('oilTVal');
-        otEl.textContent = oilT;
-        otEl.setAttribute('fill', oilTWarn ? '#ef4444' : '#f9fafb');
-
-        var fuel = (t.fuel !== undefined ? t.fuel : 0);
-        var fWarn = fuel > 0 && fuel < 15;
-        setFuelArc(fuel / 100, fWarn);
-        var fEl = document.getElementById('fuelVal');
-        fEl.textContent = fuel;
-        fEl.setAttribute('fill', fWarn ? '#ef4444' : '#f9fafb');
-
+        var oilT = Number(t.oilT !== undefined ? t.oilT : 20);
+        var oilTWarn = oilT > tempWarn;
+        var fuel = Number(t.fuel !== undefined ? t.fuel : 0);
+        var fWarn = isConn && fuelWarn > 0 && fuel <= fuelWarn;
         var oilP = Number(t.oilP || 0);
-        var opWarn = oilP > 0 && oilP < 1.0;
-        setOilPArc(oilP / 6, opWarn);
-        var opEl = document.getElementById('oilPVal');
-        opEl.textContent = oilP.toFixed(1).replace('.', ',');
-        opEl.setAttribute('fill', opWarn ? '#ef4444' : '#f9fafb');
-
+        var opWarn = isConn && oilP < oilMin;
         var volt = Number(t.volt || 0);
-        var vWarn = volt > 0 && (volt < 11.8 || volt > 15.2);
-        setVoltArc((volt - 10) / 6, vWarn);
-        var vEl = document.getElementById('voltVal');
-        vEl.textContent = volt.toFixed(1).replace('.', ',');
-        vEl.setAttribute('fill', vWarn ? '#ef4444' : '#f9fafb');
-
+        var vWarn = isConn && (volt < voltMin || volt > voltMax);
         var hdg = Math.round(((Number(t.hdg || 0) % 360) + 360) % 360);
-        document.getElementById('hdgVal').textContent = hdg + '° ' + dirRu(hdg);
-
-        if (window.LuazBridge && window.LuazBridge.getClockTime) {
-          document.getElementById('timeVal').textContent = window.LuazBridge.getClockTime();
-        } else {
-          var d = new Date();
-          document.getElementById('timeVal').textContent = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-        }
-
+        var hdgText = hdg + '° ' + dirRu(hdg);
         var p = Math.round(Number(t.pitch || 0));
         var r = Math.round(Number(t.roll || 0));
-        document.getElementById('pitchVal').textContent = (p > 0 ? '+' + p : p) + '°';
-        document.getElementById('rollVal').textContent = (r > 0 ? '+' + r : r) + '°';
-        document.getElementById('pitchGroup').setAttribute('transform', 'rotate(' + (-p) + ' 412 550)');
-        document.getElementById('rollGroup').setAttribute('transform', 'rotate(' + r + ' 540 550)');
+        var alarmCol = blink ? '#ef3b2d' : '#7d2020';
+        var alarmTrk = blink ? '#5a1515' : '#231114';
 
-        // Corner status cards
+        var clockStr;
+        if (window.LuazBridge && window.LuazBridge.getClockTime) {
+          clockStr = window.LuazBridge.getClockTime();
+        } else {
+          var d = new Date();
+          clockStr = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        }
+
         var rearOn = !!t.rear;
-        document.getElementById('rearIcon').setAttribute('stroke', rearOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('rearIcon').setAttribute('fill', rearOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('rearTxt').setAttribute('fill', rearOn ? '#f5b82e' : '#6b7280');
-
         var lockOn = !!t.lock;
-        document.getElementById('lockIcon').setAttribute('stroke', lockOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('lockIcon').setAttribute('fill', lockOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('lockTxt').setAttribute('fill', lockOn ? '#f5b82e' : '#6b7280');
-
-        var lowOn = !!t.low;
-        document.getElementById('lowBox').setAttribute('stroke', lowOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('lowL').setAttribute('fill', lowOn ? '#f5b82e' : '#4b5563');
-        document.getElementById('lowTxt').setAttribute('fill', lowOn ? '#f5b82e' : '#6b7280');
-
         var brakeOn = !!t.brake;
-        document.getElementById('brakeSym').setAttribute('stroke', brakeOn ? '#ef4444' : '#4b5563');
-        document.getElementById('brakeTxt').setAttribute('fill', brakeOn ? '#ef4444' : '#6b7280');
-
         var hazOn = !!t.haz;
         var lOn = blink && (!!t.turnL || hazOn);
         var rOn = blink && (!!t.turnR || hazOn);
-        var hOn = blink && hazOn;
-        document.getElementById('turnLArrow').setAttribute('fill', lOn ? '#00e676' : '#232b29');
-        document.getElementById('turnRArrow').setAttribute('fill', rOn ? '#00e676' : '#232b29');
-        document.getElementById('hazTri').setAttribute('stroke', hOn ? '#ef4444' : '#362629');
-        document.getElementById('hazBar').setAttribute('fill', hOn ? '#ef4444' : '#362629');
-        document.getElementById('hazDot').setAttribute('fill', hOn ? '#ef4444' : '#362629');
+        var hOn = blink && (hazOn || lowOn);
+
+        if (theme === 0) {
+          document.getElementById('spdVal').textContent = spd;
+          document.getElementById('spdVal').setAttribute('fill', (spdLim > 0 && spd > spdLim) ? '#ef4444' : '#f9fafb');
+          var gearEl = document.getElementById('gearVal');
+          gearEl.textContent = g;
+          gearEl.setAttribute('fill', g === 'L' ? (blink ? '#ef4444' : '#5a1b1b') : (g === 'R' ? '#ef4444' : '#f9fafb'));
+          document.getElementById('odoVal').textContent = odoStr;
+          rpmActiveEl.setAttribute('d', rpmFrac > 0.005 ? arcPath(500, 292, 165, 135, rpmDeg) : 'M 0 0');
+          rpmActiveEl.setAttribute('stroke', rpm >= redline ? '#ef4444' : '#f5b82e');
+          needleEl.setAttribute('transform', 'rotate(' + (rpmDeg + 90).toFixed(1) + ' 500 292)');
+
+          setOilTArc((oilT - 60) / 60, oilTWarn, blink);
+          document.getElementById('oilTVal').textContent = oilT;
+          document.getElementById('oilTVal').setAttribute('fill', oilTWarn ? (blink ? '#ef4444' : '#7d2020') : '#f9fafb');
+          setFuelArc(fuel / 100, fWarn, blink);
+          document.getElementById('fuelVal').textContent = fuel;
+          document.getElementById('fuelVal').setAttribute('fill', fWarn ? (blink ? '#ef4444' : '#7d2020') : '#f9fafb');
+          setOilPArc(oilP / 6, opWarn, blink);
+          document.getElementById('oilPVal').textContent = oilP.toFixed(1).replace('.', ',');
+          document.getElementById('oilPVal').setAttribute('fill', opWarn ? (blink ? '#ef4444' : '#7d2020') : '#f9fafb');
+          setVoltArc((volt - 10) / 6, vWarn, blink);
+          document.getElementById('voltVal').textContent = volt.toFixed(1).replace('.', ',');
+          document.getElementById('voltVal').setAttribute('fill', vWarn ? (blink ? '#ef4444' : '#7d2020') : '#f9fafb');
+
+          renderCompassTape('clsCompassTape', hdg, '#f5b82e');
+          document.getElementById('clsHdgBadge').textContent = '▲ ' + hdgText;
+          document.getElementById('timeVal').textContent = clockStr;
+          document.getElementById('pitchVal').textContent = fmtDeg(p);
+          document.getElementById('rollVal').textContent = fmtDeg(r);
+          document.getElementById('pitchGroup').setAttribute('transform', 'rotate(' + (-p) + ' 342 536)');
+          document.getElementById('rollGroup').setAttribute('transform', 'rotate(' + r + ' 556 536)');
+
+          document.getElementById('cardRear').style.opacity = rearOn ? '1' : '0';
+          document.getElementById('cardLock').style.opacity = lockOn ? '1' : '0';
+          document.getElementById('lowBox').setAttribute('stroke', lowOn ? '#f5b82e' : '#4b5563');
+          document.getElementById('lowL').setAttribute('fill', lowOn ? '#f5b82e' : '#4b5563');
+          document.getElementById('lowTxt').setAttribute('fill', lowOn ? '#f5b82e' : '#6b7280');
+          document.getElementById('brakeSym').setAttribute('stroke', brakeOn ? '#ef4444' : '#4b5563');
+          document.getElementById('brakeTxt').setAttribute('fill', brakeOn ? '#ef4444' : '#6b7280');
+
+          document.getElementById('turnLArrow').setAttribute('fill', lOn ? '#00e676' : '#232b29');
+          document.getElementById('turnRArrow').setAttribute('fill', rOn ? '#00e676' : '#232b29');
+          document.getElementById('hazTri').setAttribute('stroke', hOn ? '#ef4444' : '#362629');
+          document.getElementById('hazBar').setAttribute('fill', hOn ? '#ef4444' : '#362629');
+          document.getElementById('hazDot').setAttribute('fill', hOn ? '#ef4444' : '#362629');
+        } else if (theme === 1) {
+          document.getElementById('tacSpdVal').textContent = spd;
+          document.getElementById('tacGearVal').textContent = g;
+          document.getElementById('tacGearVal').setAttribute('fill', g === 'L' ? (blink ? '#ef3b2d' : '#5a1b1b') : (g === 'R' ? '#ef3b2d' : '#f6c258'));
+          document.getElementById('tacOdoVal').textContent = odoStr;
+          document.getElementById('tacNeedleGroup').setAttribute('transform', 'rotate(' + (rpmDeg + 90).toFixed(1) + ' 500 300)');
+
+          renderCompassTape('tacCompassTape', hdg, '#f6c258');
+          document.getElementById('tacHdgBadge').textContent = '▲ ' + hdgText;
+
+          document.getElementById('tacOilPVal').textContent = oilP.toFixed(1).replace('.', ',') + ' бар';
+          document.getElementById('tacOilPVal').setAttribute('fill', opWarn ? alarmCol : '#f6c258');
+          document.getElementById('tacOilPTrk').setAttribute('stroke', opWarn ? alarmTrk : '#232730');
+          document.getElementById('tacOilPBar').setAttribute('y2', (282 - 124 * Math.max(0.03, Math.min(1, oilP / 6))).toFixed(1));
+          document.getElementById('tacOilPBar').setAttribute('stroke', opWarn ? alarmCol : '#f6c258');
+
+          document.getElementById('tacOilTVal').textContent = oilT + ' °C';
+          document.getElementById('tacOilTVal').setAttribute('fill', oilTWarn ? alarmCol : '#f6c258');
+          document.getElementById('tacOilTTrk').setAttribute('stroke', oilTWarn ? alarmTrk : '#232730');
+          document.getElementById('tacOilTBar').setAttribute('y2', (444 - 124 * Math.max(0.03, Math.min(1, (oilT - 20) / 110))).toFixed(1));
+          document.getElementById('tacOilTBar').setAttribute('stroke', oilTWarn ? alarmCol : '#f6c258');
+
+          document.getElementById('tacVoltVal').textContent = volt.toFixed(1).replace('.', ',') + ' В';
+          document.getElementById('tacVoltVal').setAttribute('fill', vWarn ? alarmCol : '#f6c258');
+          document.getElementById('tacVoltTrk').setAttribute('stroke', vWarn ? alarmTrk : '#232730');
+          document.getElementById('tacVoltBar').setAttribute('y2', (282 - 124 * Math.max(0.03, Math.min(1, (volt - 10) / 6))).toFixed(1));
+          document.getElementById('tacVoltBar').setAttribute('stroke', vWarn ? alarmCol : '#f6c258');
+
+          document.getElementById('tacFuelVal').textContent = fuel + ' %';
+          document.getElementById('tacFuelVal').setAttribute('fill', fWarn ? alarmCol : '#f6c258');
+          document.getElementById('tacFuelTrk').setAttribute('stroke', fWarn ? alarmTrk : '#232730');
+          document.getElementById('tacFuelBar').setAttribute('y2', (444 - 124 * Math.max(0.03, Math.min(1, fuel / 100))).toFixed(1));
+          document.getElementById('tacFuelBar').setAttribute('stroke', fWarn ? alarmCol : '#f6c258');
+
+          document.getElementById('tacClockVal').textContent = clockStr;
+          document.getElementById('tacPitchVal').textContent = fmtDeg(p);
+          document.getElementById('tacRollVal').textContent = fmtDeg(r);
+          document.getElementById('tacFrontCarGroup').setAttribute('transform', 'rotate(' + (-p) + ' 155 300)');
+          document.getElementById('tacRearCarGroup').setAttribute('transform', 'rotate(' + r + ' 845 300)');
+
+          document.getElementById('tacRearGroup').style.opacity = rearOn ? '1' : '0';
+          document.getElementById('tacLockGroup').style.opacity = lockOn ? '1' : '0';
+          document.getElementById('tacLowBox').setAttribute('stroke', lowOn ? '#f6c258' : '#434954');
+          document.getElementById('tacLowL').setAttribute('fill', lowOn ? '#f6c258' : '#434954');
+          document.getElementById('tacBrakeL').setAttribute('stroke', brakeOn ? '#ef3b2d' : '#5a2220');
+          document.getElementById('tacBrakeR').setAttribute('stroke', brakeOn ? '#ef3b2d' : '#5a2220');
+          document.getElementById('tacTurnL').setAttribute('fill', lOn ? '#00e676' : '#1f2723');
+          document.getElementById('tacTurnR').setAttribute('fill', rOn ? '#00e676' : '#1f2723');
+          document.getElementById('tacHazTri').setAttribute('stroke', hOn ? '#ef3b2d' : '#7b2520');
+          document.getElementById('tacHazBar').setAttribute('fill', hOn ? '#ef3b2d' : '#7b2520');
+          document.getElementById('tacHazDot').setAttribute('fill', hOn ? '#ef3b2d' : '#7b2520');
+        } else {
+          document.getElementById('ralSpdVal').textContent = spd;
+          document.getElementById('ralGearVal').textContent = g;
+          document.getElementById('ralGearVal').setAttribute('fill', g === 'L' ? (blink ? '#ef3b2d' : '#7b2520') : (g === 'R' ? '#ef3b2d' : '#181209'));
+          document.getElementById('ralOdoVal').textContent = odoStr;
+          document.getElementById('ralNeedleGroup').setAttribute('transform', 'rotate(' + (rpmDeg + 90).toFixed(1) + ' 500 300)');
+
+          renderCompassTape('ralCompassTape', hdg, '#f1ca7a');
+          document.getElementById('ralHdgBadge').textContent = '▲ ' + hdgText;
+          document.getElementById('ralClockVal').textContent = clockStr;
+
+          setRalOilP(oilP / 8, opWarn, blink);
+          document.getElementById('ralOilPVal').textContent = oilP.toFixed(1).replace('.', ',') + ' бар';
+          document.getElementById('ralOilPVal').setAttribute('fill', opWarn ? alarmCol : '#f1ca7a');
+          document.getElementById('ralOilPPod').setAttribute('stroke', opWarn ? alarmCol : '#2d323b');
+          document.getElementById('ralOilPPod').setAttribute('fill', opWarn && blink ? '#2b1214' : '#191c21');
+
+          setRalOilT((oilT - 40) / 100, oilTWarn, blink);
+          document.getElementById('ralOilTVal').textContent = oilT + ' °C';
+          document.getElementById('ralOilTVal').setAttribute('fill', oilTWarn ? alarmCol : '#f1ca7a');
+          document.getElementById('ralOilTPod').setAttribute('stroke', oilTWarn ? alarmCol : '#2d323b');
+          document.getElementById('ralOilTPod').setAttribute('fill', oilTWarn && blink ? '#2b1214' : '#191c21');
+
+          setRalVolt((volt - 10) / 6, vWarn, blink);
+          document.getElementById('ralVoltVal').textContent = volt.toFixed(1).replace('.', ',') + ' В';
+          document.getElementById('ralVoltVal').setAttribute('fill', vWarn ? alarmCol : '#f1ca7a');
+          document.getElementById('ralVoltPod').setAttribute('stroke', vWarn ? alarmCol : '#2d323b');
+          document.getElementById('ralVoltPod').setAttribute('fill', vWarn && blink ? '#2b1214' : '#191c21');
+
+          setRalFuel(fuel / 100, fWarn, blink);
+          document.getElementById('ralFuelVal').textContent = fuel + ' %';
+          document.getElementById('ralFuelVal').setAttribute('fill', fWarn ? alarmCol : '#f1ca7a');
+          document.getElementById('ralFuelPod').setAttribute('stroke', fWarn ? alarmCol : '#2d323b');
+          document.getElementById('ralFuelPod').setAttribute('fill', fWarn && blink ? '#2b1214' : '#191c21');
+
+          document.getElementById('ralPitchHdr').textContent = 'ТАНГАЖ ' + fmtDeg(p);
+          document.getElementById('ralPitchSub').textContent = p > 2 ? 'ПОДЪЁМ ↑' : (p < -2 ? 'СПУСК ↓' : 'ГОРИЗОНТ');
+          document.getElementById('ralPitchCar').setAttribute('transform', 'rotate(' + (-p) + ' 156 316)');
+          document.getElementById('ralRollHdr').textContent = 'КРЕН ' + fmtDeg(r);
+          document.getElementById('ralRollSub').textContent = r < -2 ? 'ВЛЕВО ←' : (r > 2 ? 'ВПРАВО →' : 'РОВНО');
+          document.getElementById('ralRollCar').setAttribute('transform', 'rotate(' + r + ' 844 316)');
+
+          document.getElementById('ralRearGroup').style.opacity = rearOn ? '1' : '0';
+          document.getElementById('ralLockGroup').style.opacity = lockOn ? '1' : '0';
+          document.getElementById('ralLowBox').setAttribute('stroke', lowOn ? '#f1ca7a' : '#434954');
+          document.getElementById('ralLowL').setAttribute('fill', lowOn ? '#f1ca7a' : '#434954');
+          document.getElementById('ralBrakeL').setAttribute('stroke', brakeOn ? '#ef3b2d' : '#5a2220');
+          document.getElementById('ralBrakeR').setAttribute('stroke', brakeOn ? '#ef3b2d' : '#5a2220');
+          document.getElementById('ralTurnL').setAttribute('fill', lOn ? '#00e676' : '#1f2723');
+          document.getElementById('ralTurnR').setAttribute('fill', rOn ? '#00e676' : '#1f2723');
+          document.getElementById('ralHazTri').setAttribute('stroke', hOn ? '#ef3b2d' : '#7b2520');
+        }
+      }
+
+      function scheduleNext() {
+        setTimeout(poll, ecoMode ? 180 : 90);
       }
 
       function poll() {
@@ -542,19 +1406,22 @@
           try {
             updateUi(JSON.parse(window.LuazBridge.getTelemetryJson()));
           } catch (e) {}
+          scheduleNext();
           return;
         }
         var x = new XMLHttpRequest();
         x.open('GET', '/api/telemetry?_=' + Date.now(), true);
         x.onreadystatechange = function () {
-          if (x.readyState === 4 && x.status === 200) {
-            try { updateUi(JSON.parse(x.responseText)); } catch (e) {}
+          if (x.readyState === 4) {
+            if (x.status === 200) {
+              try { updateUi(JSON.parse(x.responseText)); } catch (e) {}
+            }
+            scheduleNext();
           }
         };
         x.send();
       }
 
-      setInterval(poll, 90);
       poll();
     })();
   </script>

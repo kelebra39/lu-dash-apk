@@ -80,16 +80,8 @@ fun InclinometerPage(
         maxRoll = max(maxRoll, abs(telemetry.rollDeg))
     }
 
-    val animPitch by animateFloatAsState(
-        targetValue = telemetry.pitchDeg.coerceIn(-45f, 45f),
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "page_pitch"
-    )
-    val animRoll by animateFloatAsState(
-        targetValue = telemetry.rollDeg.coerceIn(-45f, 45f),
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "page_roll"
-    )
+    val animPitch = rememberPerfFloat(telemetry.pitchDeg.coerceIn(-45f, 45f), "page_pitch")
+    val animRoll = rememberPerfFloat(telemetry.rollDeg.coerceIn(-45f, 45f), "page_roll")
 
     Column(
         modifier = modifier
@@ -334,7 +326,7 @@ private fun HorizonDialCard(
                         if (isSideView) {
                             drawLuazSideProfile(styleId, accent)
                         } else {
-                            drawLuazRearProfile(styleId, accent)
+                            drawLuazFrontProfile(styleId, accent)
                         }
                     }
                 }

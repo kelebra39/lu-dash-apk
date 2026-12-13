@@ -9,6 +9,9 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import com.example.model.DiscoveredDevice
+import com.example.model.Esp32DeviceInfo
+import com.example.model.Esp32RawTelemetry
+import com.example.model.TelemetryParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,11 +21,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.BufferedSink
 import java.util.concurrent.TimeUnit
 
 class Esp32WifiClient(
@@ -31,16 +40,21 @@ class Esp32WifiClient(
     private val onTelemetryPayload: (raw: String, host: String) -> Unit,
     private val onEsp32Detected: (device: DiscoveredDevice, esp32WebUrl: String) -> Unit
 ) {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(2500, TimeUnit.MILLISECONDS)
-        .readTimeout(2500, TimeUnit.MILLISECONDS)
-        .writeTimeout(2500, TimeUnit.MILLISECONDS)
-        .pingInterval(5, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(2500, TimeUnit.MILLISECONDS)
+            .readTimeout(2500, TimeUnit.MILLISECONDS)
+            .writeTimeout(2500, TimeUnit.MILLISECONDS)
+            .pingInterval(5, TimeUnit.SECONDS)
+            .build()
+    }
 
-    private val connectivityManager =
+    private val connectivityManager: ConnectivityManager by lazy {
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
+    }
+    private val nsdManager: NsdManager? by lazy {
+        context.getSystemService(Context.NSD_SERVICE) as? NsdManager
+    }
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
@@ -66,12 +80,12 @@ class Esp32WifiClient(
     fun startWatching(host: String, port: Int, autoConnect: Boolean) {
         currentHost = host
         currentPort = port
-        registerWifiNetworkCallback(autoConnect)
-        startNsdDiscovery()
-
         watchJob?.cancel()
-        if (autoConnect) {
-            watchJob = scope.launch(Dispatchers.IO) {
+        watchJob = scope.launch(Dispatchers.IO) {
+            delay(250L)
+            registerWifiNetworkCallback(autoConnect)
+            startNsdDiscovery()
+            if (autoConnect) {
                 while (isActive) {
                     if (!_isConnected.value) {
                         probeAndConnect(currentHost, currentPort, autoNotify = true)
@@ -285,6 +299,184 @@ class Esp32WifiClient(
                     }
                 }
             })
+        }
+    }
+
+    suspend fun fetchRawSnapshot(
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Esp32RawTelemetry? = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val req = Request.Builder().url("http://$h:$p/api/raw").get().build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    resp.body?.string()?.let { TelemetryParser.parseRawSnapshot(it) }
+                } else null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun fetchEsp32Config(
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Map<String, String>? = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val req = Request.Builder().url("http://$h:$p/api/config").get().build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    resp.body?.string()?.let { TelemetryParser.parseConfigMap(it) }
+                        ?.takeIf { it.isNotEmpty() }
+                } else null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun saveCalibrationToEsp32(
+        params: Map<String, String>,
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val bodyBuilder = FormBody.Builder().add("ajax", "1")
+            params.forEach { (k, v) -> bodyBuilder.add(k, v) }
+            val req = Request.Builder()
+                .url("http://$h:$p/api/save")
+                .post(bodyBuilder.build())
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    error("HTTP ${resp.code}")
+                }
+            }
+        }
+    }
+
+    suspend fun fetchEsp32Info(
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Esp32DeviceInfo? = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val req = Request.Builder().url("http://$h:$p/api/info").get().build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    resp.body?.string()?.let { TelemetryParser.parseDeviceInfo(it) }
+                } else null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun rebootEsp32(
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val emptyBody = FormBody.Builder().build()
+            val req = Request.Builder().url("http://$h:$p/api/reboot").post(emptyBody).build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            }
+        }
+    }
+
+    suspend fun factoryResetEsp32(
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val emptyBody = FormBody.Builder().build()
+            val req = Request.Builder().url("http://$h:$p/api/factory_reset").post(emptyBody).build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            }
+        }
+    }
+
+    suspend fun setEsp32SimMode(
+        enabled: Boolean,
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            val req = Request.Builder()
+                .url("http://$h:$p/api/sim?en=${if (enabled) 1 else 0}")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            }
+        }
+    }
+
+    suspend fun uploadOtaFirmware(
+        firmwareBytes: ByteArray,
+        fileName: String,
+        onProgress: (Int) -> Unit,
+        host: String = currentHost,
+        port: Int = currentPort
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val h = host.trim().ifEmpty { currentHost }
+        val p = port.coerceIn(1, 65535)
+        runCatching {
+            if (firmwareBytes.isEmpty()) error("Пустой файл прошивки")
+            val otaClient = client.newBuilder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+
+            val fileBody = object : RequestBody() {
+                override fun contentType() = "application/octet-stream".toMediaTypeOrNull()
+                override fun contentLength(): Long = firmwareBytes.size.toLong()
+                override fun writeTo(sink: BufferedSink) {
+                    val total = firmwareBytes.size
+                    val chunkSize = 8192
+                    var offset = 0
+                    var lastPct = -1
+                    while (offset < total) {
+                        val count = minOf(chunkSize, total - offset)
+                        sink.write(firmwareBytes, offset, count)
+                        offset += count
+                        val pct = ((offset * 100L) / total).toInt().coerceIn(0, 100)
+                        if (pct != lastPct) {
+                            lastPct = pct
+                            onProgress(pct)
+                        }
+                    }
+                    sink.flush()
+                }
+            }
+
+            val multipart = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("firmware", fileName.ifBlank { "firmware.bin" }, fileBody)
+                .build()
+
+            val req = Request.Builder()
+                .url("http://$h:$p/api/ota")
+                .post(multipart)
+                .build()
+
+            otaClient.newCall(req).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    error("Ошибка OTA HTTP ${resp.code}: $bodyStr")
+                }
+                "OTA загружена (${firmwareBytes.size / 1024} КБ), ESP32 перезагружается"
+            }
         }
     }
 

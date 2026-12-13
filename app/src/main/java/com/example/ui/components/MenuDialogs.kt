@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -49,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.connectivity.MapAppEntry
 import com.example.connectivity.MapAppHelper
+import com.example.data.Esp32SketchBuilder
+import com.example.model.DashboardSettings
+import com.example.model.SteeringAction
 import com.example.ui.theme.ClusterBezel
 import com.example.ui.theme.ClusterBg
 import com.example.ui.theme.ClusterSurface
@@ -208,14 +212,21 @@ fun AddMapOrAppDialog(
 }
 
 @Composable
-fun Esp32ProtocolDialog(onDismiss: () -> Unit) {
+fun Esp32ProtocolDialog(
+    settings: DashboardSettings = DashboardSettings(),
+    onDismiss: () -> Unit
+) {
     val context = LocalContext.current
     var tabIndex by remember { mutableIntStateOf(0) }
-    val sketchCode = remember {
+    val baseTemplate = remember {
         runCatching {
             context.assets.open("esp32/luaz969m_esp32_telemetry.ino").bufferedReader().use { it.readText() }
         }.getOrElse { "// Не удалось загрузить скетч из assets" }
     }
+    val sketchCode = remember(baseTemplate, settings) {
+        Esp32SketchBuilder.buildCustomizedSketch(baseTemplate, settings)
+    }
+    val p = settings.esp32Pins
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -256,14 +267,16 @@ fun Esp32ProtocolDialog(onDismiss: () -> Unit) {
                     ) {
                         Text(
                             text = """
-                                • GPIO 34 — Тахометр (датчик Холла через оптопару PC817, по умолчанию 4 имп/об).
-                                • GPIO 35 — Спидометр (датчик 6 имп/об, подтяжка 10к к 3.3В; тарируется по GPS).
-                                • GPIO 36 (VP) — Вольтметр (делитель R1=47к к +12В, R2=10к к GND).
-                                • GPIO 39 (VN) — Топливо (делитель/подтяжка ДУТ в 0..3.3В).
-                                • GPIO 32 — Давление масла (делитель 0..3.3В).
-                                • GPIO 33 — Температура масла (делитель NTC/ТМ100 в 0..3.3В).
-                                • GPIO 25..18 — Вкл/Выкл: 25=Мост, 26=Блок., 27=Пониж., 14=Тормоз, 13=Лев., 16=Прав., 17=Авар., 18=Задн.ход.
-                                • GPIO 4 — Кнопка/перемычка ОТЛАДКИ на GND! Включает Web-портал калибровки http://192.168.4.1/setup (живые мВ/Гц, тарировка, симулятор, запись во Flash).
+                                • Подрулевой (6 кнопок, 3 провода через GND):
+                                  - KEY1 -> GPIO ${p.pinKey1} (ADC1) + подтяжка 10к к +3.3В
+                                  - KEY2 -> GPIO ${p.pinKey2} (ADC1) + подтяжка 10к к +3.3В
+                                  - Общий провод -> GND (кнопки через резисторы на GND)
+                                • GPIO ${p.pinRpm} — Тахометр (датчик Холла / оптопара PC817).
+                                • GPIO ${p.pinSpd} — Спидометр (подтяжка 10к к 3.3В; тарировка по GPS).
+                                • GPIO ${p.pinVolt} — Вольтметр • GPIO ${p.pinFuel} — Топливо • GPIO ${p.pinOilP} — Давление масла • GPIO ${p.pinOilT} — Температура масла.
+                                • Входы: ${p.pinRear}=Мост, ${p.pinLock}=Блок., ${p.pinLow}=Пониж.(L), ${p.pinBrake}=Тормоз, ${p.pinTurnL}=Лев., ${p.pinTurnR}=Прав., ${p.pinHaz}=Авар., ${p.pinReverse}=Задн.ход(R).
+                                • КПП 1–4: GPIO ${p.pinGear1}, ${p.pinGear2}, ${p.pinGear3}, ${p.pinGear4} (замыкание на GND).
+                                • GPIO ${p.pinDebugBtn} — Кнопка/перемычка ОТЛАДКИ на GND (Web-портал http://192.168.4.1/setup и OTA).
                             """.trimIndent(),
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 10.5.sp,
@@ -326,6 +339,68 @@ fun Esp32ProtocolDialog(onDismiss: () -> Unit) {
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Закрыть", color = TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+fun SteeringActionPickerDialog(
+    buttonId: Int,
+    currentAction: SteeringAction,
+    onDismiss: () -> Unit,
+    onSelect: (SteeringAction) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ClusterSurface,
+        title = {
+            Text(
+                text = "Действие для Кнопки $buttonId",
+                fontFamily = Exo2FontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = LuazAmber
+            )
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                items(SteeringAction.entries.toList()) { action ->
+                    val selected = action == currentAction
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) LuazAmber.copy(alpha = 0.16f) else ClusterBg)
+                            .border(1.dp, if (selected) LuazAmber else ClusterBezel, RoundedCornerShape(8.dp))
+                            .clickable { onSelect(action) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = action.label,
+                            fontFamily = Exo2FontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) LuazAmber else TextPrimary
+                        )
+                        if (selected) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Выбрано", tint = LuazAmber, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена", color = TextSecondary)
             }
         }
     )
